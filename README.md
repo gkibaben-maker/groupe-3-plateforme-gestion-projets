@@ -5,9 +5,9 @@
 Conception et modélisation d'une base de données complète permettant de gérer les projets, les tâches, les activités, les équipes et utilisateurs, l'avancement, les commentaires et les documents associés.
 
 ## Membres du groupe
-- Gloria Kibaglo
-- Ndala
-- Jomusenga
+1. **Kindi BATEIN Gloria**
+2. **Ndala William**
+3. **Joseph MUSENGA**
 
 ## Travail attendu
 - Étude du besoin
