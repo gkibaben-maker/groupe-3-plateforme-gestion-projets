@@ -13,6 +13,7 @@ Personne qui a un compte sur la plateforme.
 | email | VARCHAR(150) | NOT NULL, UNIQUE, CHECK | nom@domaine.ext | Adresse e-mail, sert à la connexion |
 | telephone | VARCHAR(20) | NULL | Texte | Numéro de téléphone |
 | mot_de_passe | VARCHAR(255) | NULL | Empreinte bcrypt | Mot de passe haché |
+| actif | TINYINT(1) | NOT NULL, défaut 1 | 0, 1 | 0 = compte désactivé, historique conservé |
 | role | ENUM | NOT NULL, défaut Membre | Admin, Chef de projet, Membre | Rôle sur la plateforme |
 | date_inscription | DATETIME | NOT NULL, défaut maintenant | Date et heure | Date de création du compte |
 

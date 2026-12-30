@@ -47,7 +47,14 @@ Comment centraliser la gestion des projets, des tâches, des équipes, des comme
 - Une tâche appartient à un seul projet
 - Une tâche peut être assignée à plusieurs utilisateurs ou à personne
 - Une tâche n'est assignée qu'à des participants du projet
-- Une tâche terminée a un avancement de 100 %
+- Une tâche à faire est à 0 %, une tâche terminée à 100 %, les autres entre 0 et 99 %
+- Les dates d'une tâche restent dans les dates de son projet
+- Une tâche avance seulement si son projet est « En cours » et si quelqu'un en est chargé
+- Un projet se termine quand toutes ses tâches sont terminées ; un projet terminé est figé jusqu'à sa réouverture
+- Un projet ne change pas d'équipe et garde au moins un chef
+- Un participant est membre de l'équipe du projet ; il ne part pas s'il a des tâches ouvertes
+- Un compte se désactive au lieu d'être supprimé, et la plateforme garde au moins un administrateur actif
+- L'historique des actions ne se modifie pas et ne s'efface pas
 - Un utilisateur peut participer à plusieurs projets et appartenir à plusieurs équipes
 - Chaque tâche génère des activités : commentaires, changements de statut, documents, réassignations
 - Un document est rattaché à un projet ou à une tâche, jamais aux deux

@@ -31,7 +31,7 @@ Conception et modélisation d'une base de données complète permettant de gére
 Dans phpMyAdmin, importer dans cet ordre :
 1. `sql/mpd.sql` : la base `groupe3_gestion_projets` et ses 10 tables
 2. `sql/donnees/test.sql` : les données de test
-3. `sql/triggers.sql` : les règles automatiques
+3. `sql/triggers.sql` : les règles de gestion, l'historique et les notifications (19 triggers)
 4. `sql/requetes.sql` : les 30 requêtes
 
 L'application peut aussi créer la base toute seule au premier lancement.

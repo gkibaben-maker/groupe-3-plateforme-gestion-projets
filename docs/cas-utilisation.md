@@ -11,7 +11,7 @@ Scénario : l'utilisateur saisit son email et son mot de passe, le système vér
 
 ## CU2 - Gérer les utilisateurs
 Acteur : Administrateur
-Scénario : créer un compte, attribuer ou changer un rôle.
+Scénario : créer un compte, attribuer ou changer un rôle, désactiver un compte. Le système refuse si la personne a des tâches ouvertes, dirige un projet non terminé ou est le dernier administrateur actif.
 
 ## CU3 - Créer un projet
 Acteur : Chef de projet
@@ -19,7 +19,7 @@ Scénario : saisir titre, description, dates, budget, priorité et équipe, vali
 
 ## CU4 - Découper un projet
 Acteur : Chef de projet
-Scénario : créer les tâches du projet, avec description, dates prévues et priorité.
+Scénario : créer les tâches du projet, avec description, dates prévues et priorité. Les dates doivent rester dans celles du projet.
 
 ## CU5 - Assigner une tâche
 Acteur : Chef de projet
@@ -27,7 +27,7 @@ Scénario : choisir une tâche, sélectionner un ou plusieurs participants, vali
 
 ## CU6 - Mettre à jour une tâche
 Acteur : Membre d'équipe
-Scénario : ouvrir sa tâche, changer le statut (par exemple « Bloqué »), mettre à jour l'avancement, enregistrer. Le changement de statut est ajouté à l'historique et les autres personnes assignées sont notifiées.
+Scénario : ouvrir sa tâche, changer le statut ou glisser la carte dans une autre colonne du tableau, mettre à jour l'avancement, enregistrer. Pour « Bloqué », un motif est demandé. Si le projet n'est pas « En cours » ou si personne n'est assigné, la tâche ne démarre pas. Le changement de statut est ajouté à l'historique et les autres personnes assignées sont notifiées.
 
 ## CU7 - Commenter
 Acteur : Chef de projet, Membre
@@ -35,15 +35,15 @@ Scénario : ouvrir une tâche, écrire un commentaire, publier. Il apparaît dan
 
 ## CU8 - Déposer un document
 Acteur : Chef de projet, Membre
-Scénario : choisir un projet ou une tâche, téléverser un fichier, le système enregistre nom, type, taille et date.
+Scénario : choisir un projet ou une tâche, téléverser un fichier, le système vérifie le type et la taille (10 Mo au plus), puis enregistre nom, type, taille et date.
 
 ## CU9 - Suivre l'avancement
 Acteur : tous
-Scénario : consulter le tableau de bord, voir le pourcentage d'avancement, les tâches en retard et les tâches terminées.
+Scénario : consulter le tableau de bord, voir le pourcentage d'avancement, les tâches en retard et les tâches terminées. Ouvrir le planning (diagramme de Gantt) ou les statistiques, filtrées par période et par équipe.
 
 ## CU10 - Clôturer un projet
 Acteur : Chef de projet
-Scénario : vérifier que toutes les tâches sont terminées, passer le projet en statut « Terminé ».
+Scénario : demander la clôture. Le système refuse s'il reste des tâches ouvertes et indique combien. Sinon le projet passe en « Terminé » et ses tâches ne changent plus, sauf s'il est rouvert.
 
 ## CU11 - Créer ou rejoindre une équipe
 Acteur : tous

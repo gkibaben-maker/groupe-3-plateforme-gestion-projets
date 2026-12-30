@@ -2,7 +2,7 @@
 
 Clé primaire : PK. Clé étrangère : FK. Les attributs notés `?` sont facultatifs.
 
-UTILISATEUR (id_utilisateur PK, nom, prenom, email UNIQUE, telephone?, mot_de_passe?, role, date_inscription)
+UTILISATEUR (id_utilisateur PK, nom, prenom, email UNIQUE, telephone?, mot_de_passe?, actif, role, date_inscription)
 
 EQUIPE (id_equipe PK, nom UNIQUE, description?, date_creation, id_createur FK -> UTILISATEUR)
 

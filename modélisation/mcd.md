@@ -5,7 +5,7 @@ Schéma : [mcd.png](mcd.png) (version vectorielle : [mcd.svg](mcd.svg))
 ![MCD](mcd.png)
 
 ## Entités
-- UTILISATEUR (id_utilisateur, nom, prenom, email, telephone, mot_de_passe, role, date_inscription)
+- UTILISATEUR (id_utilisateur, nom, prenom, email, telephone, mot_de_passe, actif, role, date_inscription)
 - EQUIPE (id_equipe, nom, description, date_creation)
 - PROJET (id_projet, titre, description, budget, date_debut, date_fin_prevue, statut, priorite)
 - TACHE (id_tache, titre, description, date_debut_prevue, date_fin_prevue, avancement, statut, priorite)
