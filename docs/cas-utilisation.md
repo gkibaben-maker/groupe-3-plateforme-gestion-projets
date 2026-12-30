@@ -53,10 +53,18 @@ Scénario : créer une équipe (nom, description) et en devenir membre, ou rejoi
 Acteur : tous
 Scénario : ouvrir la liste des notifications, voir celles qui ne sont pas lues, les marquer comme lues. Ouvrir une notification mène à la tâche ou au document et la marque comme lue.
 
-## CU13 - Produire le rapport d'un projet
-Acteur : tous les participants du projet
-Scénario : ouvrir le projet, choisir « Rapport », vérifier la synthèse, l'imprimer ou l'enregistrer en PDF.
+## CU13 - Produire un rapport
+Acteur : tous, pour les projets auxquels la personne participe (tous les projets pour un administrateur)
+Scénario : ouvrir la page Rapports, choisir un projet ou un statut, vérifier la synthèse, puis la télécharger en PDF ou en Excel. Sans filtre, le rapport couvre tous les projets visibles.
 
 ## CU14 - Retrouver un document
 Acteur : tous
 Scénario : ouvrir la page Documents, filtrer par type, nom, projet ou auteur, télécharger le fichier. L'auteur ou un chef du projet peut aussi le supprimer dans le projet ou la tâche, tant que le projet n'est pas terminé.
+
+## CU15 - Repérer un projet qui risque d'être en retard
+Acteur : tous, pour leurs projets
+Scénario : le système calcule la fin estimée d'un projet actif : jours écoulés divisés par l'avancement. L'accueil signale les projets dont l'échéance est passée ou dont le retard estimé dépasse 14 jours. La page du projet donne la fin estimée.
+
+## CU16 - Suivre les tâches de chaque membre
+Acteur : tous, dans leurs projets
+Scénario : ouvrir la page Rapports, onglet Membres, et choisir un projet si besoin. Le système affiche les tâches terminées, en cours, bloquées, à faire et en retard de chaque personne.

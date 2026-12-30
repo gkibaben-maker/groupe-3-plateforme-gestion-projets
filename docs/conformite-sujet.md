@@ -33,4 +33,13 @@
 | Propositions d'amélioration | [amelioration.md](amelioration.md) |
 | Application | [application/README.md](../application/README.md) |
 
-Parmi les idées d'extension du sujet, le Kanban et le rapport PDF sont déjà faits. La validation des projets, l'évaluation des membres, la gestion des risques et l'IA restent des perspectives.
+## Extensions déjà faites
+| Extension | Application |
+|---|---|
+| Vue Kanban | Projet, onglet Tableau |
+| Prévision des retards, par calcul et sans IA | Accueil, Projet, Statistiques, Rapports |
+| Rapports PDF d'un projet ou de tous les projets | Rapports |
+| Export Excel des projets, des tâches et des membres | Rapports |
+| Bilan des tâches de chaque membre | Rapports, onglet Membres |
+
+La validation des projets, l'évaluation des membres, la gestion des risques et l'IA restent des perspectives.

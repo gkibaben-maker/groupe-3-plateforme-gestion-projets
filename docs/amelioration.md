@@ -3,7 +3,7 @@
 Les notifications et l'historique des actions, proposés dans la première version, font maintenant partie du modèle (tables NOTIFICATION et ACTIVITE).
 
 ## 1. Intégration de l'IA
-Proposer un planning et prévoir les retards à partir de l'historique des tâches.
+Proposer un planning et affiner la prévision des retards à partir de l'historique des tâches. L'application prévoit déjà la fin d'un projet par un calcul simple : jours écoulés divisés par l'avancement.
 
 ## 2. Gestion des risques et validation des projets
 Enregistrer les risques d'un projet et faire valider sa création par un administrateur.
@@ -24,7 +24,7 @@ Ajouter des tags aux projets et tâches, et chercher dans le contenu des documen
 Passer d'un rôle global à des permissions par projet : lecture, écriture, admin du projet.
 
 ## 7. Exports
-Export Excel des statistiques et envoi automatique des rapports par email. Le tableau de bord, les graphiques, la vue Kanban, le calendrier et le rapport PDF d'un projet sont déjà dans l'application.
+Envoi automatique des rapports par email. Le tableau de bord, les graphiques, la vue Kanban, le calendrier, les rapports PDF et l'export Excel sont déjà dans l'application.
 
 ## 8. Sécurité
 Double authentification et journal de connexion. Les mots de passe sont déjà hachés.

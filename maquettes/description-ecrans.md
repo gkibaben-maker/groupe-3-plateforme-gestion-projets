@@ -84,6 +84,16 @@ Synthèse à l'écran, à imprimer ou à télécharger en PDF : avancement, poin
 
 ![Rapport d'un projet](captures/16-rapport.png)
 
+## Écran 17 - Rapports
+Synthèse des projets de la personne, avec filtres par projet et par statut, échéance et prévision de retard. Téléchargement en PDF ou en Excel, pour un projet ou pour tous.
+
+![Rapports](captures/19-rapports.png)
+
+## Écran 18 - Bilan par membre
+Tâches terminées, en cours, bloquées, à faire et en retard de chaque personne, dans tous les projets ou dans un seul.
+
+![Bilan par membre](captures/20-bilan-membres.png)
+
 ## Mode sombre
 ![Mode sombre](captures/17-mode-sombre.png)
 
