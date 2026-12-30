@@ -112,9 +112,9 @@ INSERT INTO notification (message, type, statut, date_heure, id_utilisateur) VAL
 
 -- Données du groupe : l'équipe « Groupe 3 », ses projets et ses tâches
 INSERT INTO utilisateur (id_utilisateur, nom, prenom, email, telephone, role, date_inscription) VALUES
-(9,  'Kindi',  'BATEIN Gloria', 'gloria@exemple.com',  NULL, 'Chef de projet', NOW() - INTERVAL 75 DAY),
+(9,  'Kindi BATEIN', 'Gloria', 'gloria@exemple.com',  NULL, 'Chef de projet', NOW() - INTERVAL 75 DAY),
 (10, 'Ndala',  'William',       'william@exemple.com', NULL, 'Membre',         NOW() - INTERVAL 75 DAY),
-(11, 'Joseph', 'MUSENGA',       'joseph@exemple.com',  NULL, 'Chef de projet', NOW() - INTERVAL 75 DAY);
+(11, 'MUSENGA', 'Joseph',       'joseph@exemple.com',  NULL, 'Chef de projet', NOW() - INTERVAL 75 DAY);
 
 INSERT INTO equipe (id_equipe, nom, description, date_creation, id_createur) VALUES
 (4, 'Groupe 3', 'Équipe du projet', NOW() - INTERVAL 74 DAY, 9);
@@ -154,6 +154,49 @@ INSERT INTO document (nom_fichier, type, taille_ko, date_upload, id_utilisateur,
 INSERT INTO notification (message, type, statut, date_heure, id_utilisateur) VALUES
 ('Nouvelle tâche : Écrire les requêtes SQL', 'Nouvelle tâche', 'Non lu', NOW() - INTERVAL 6 DAY, 10),
 ('Nouveau commentaire sur : Créer la page de connexion', 'Nouveau commentaire', 'Non lu', NOW() - INTERVAL 6 DAY, 9);
+
+-- Autres tâches des projets 7 et 8, et historique sur plusieurs mois pour les statistiques
+INSERT INTO tache (id_tache, titre, description, date_debut_prevue, date_fin_prevue, avancement, statut, priorite, id_projet) VALUES
+(19, 'Maquetter les écrans mobiles', 'Parcours de connexion et liste des tâches', CURDATE() - INTERVAL 25 DAY, CURDATE() - INTERVAL 12 DAY, 100, 'Terminé', 'Haute',   7),
+(20, 'Synchronisation hors ligne',   'Garder les saisies sans réseau',            CURDATE() - INTERVAL 11 DAY, CURDATE() + INTERVAL 12 DAY, 35,  'En cours', 'Haute',  7),
+(21, 'Notifications sur téléphone',  NULL,                                        CURDATE() - INTERVAL 6 DAY,  CURDATE() + INTERVAL 8 DAY,  15,  'Bloqué',  'Moyenne', 7),
+(22, 'Publier la version de test',   'Diffusion à dix utilisateurs',              CURDATE() + INTERVAL 14 DAY, CURDATE() + INTERVAL 32 DAY, 0,   'À faire', 'Moyenne', 7),
+(23, 'Audit de l''ancien intranet',  'Pages utiles et pages à supprimer',         CURDATE() - INTERVAL 70 DAY, CURDATE() - INTERVAL 48 DAY, 100, 'Terminé', 'Moyenne', 8),
+(24, 'Migration des contenus',       NULL,                                        CURDATE() - INTERVAL 47 DAY, CURDATE() - INTERVAL 10 DAY, 100, 'Terminé', 'Haute',   8);
+
+INSERT INTO participer (id_projet, id_utilisateur, role_dans_projet, date_affectation) VALUES
+(8, 10, 'Membre', NOW() - INTERVAL 69 DAY);
+
+INSERT INTO assigner (id_tache, id_utilisateur, date_assignation) VALUES
+(19, 11, NOW() - INTERVAL 25 DAY), (20, 11, NOW() - INTERVAL 11 DAY), (20, 10, NOW() - INTERVAL 10 DAY),
+(21, 10, NOW() - INTERVAL 6 DAY),  (22, 9, NOW() - INTERVAL 5 DAY),
+(23, 9, NOW() - INTERVAL 70 DAY),  (24, 10, NOW() - INTERVAL 47 DAY);
+
+INSERT INTO activite (type, contenu, date_heure, id_tache, id_utilisateur) VALUES
+('Mise à jour du statut', 'Statut : À faire -> En cours', NOW() - INTERVAL 117 DAY, 1, 4),
+('Commentaire',           'Trois hôpitaux sur cinq ont répondu.', NOW() - INTERVAL 108 DAY, 1, 2),
+('Mise à jour du statut', 'Statut : À faire -> En cours', NOW() - INTERVAL 92 DAY,  2, 4),
+('Commentaire',           'La table des consultations est à revoir.', NOW() - INTERVAL 78 DAY, 2, 2),
+('Mise à jour du statut', 'Statut : À faire -> En cours', NOW() - INTERVAL 57 DAY,  3, 4),
+('Commentaire',           'Structure du dossier patient validée.', NOW() - INTERVAL 45 DAY, 3, 6),
+('Mise à jour du statut', 'Statut : À faire -> En cours', NOW() - INTERVAL 9 DAY,   4, 6),
+('Mise à jour du statut', 'Statut : En cours -> Terminé', NOW() - INTERVAL 172 DAY, 6, 2),
+('Mise à jour du statut', 'Statut : À faire -> En cours', NOW() - INTERVAL 48 DAY,  7, 4),
+('Mise à jour du statut', 'Statut : En cours -> Terminé', NOW() - INTERVAL 61 DAY,  8, 3),
+('Mise à jour du statut', 'Statut : À faire -> En cours', NOW() - INTERVAL 57 DAY,  9, 5),
+('Commentaire',           'Appel d''offres publié.', NOW() - INTERVAL 37 DAY, 9, 7),
+('Mise à jour du statut', 'Statut : En cours -> Terminé', NOW() - INTERVAL 47 DAY,  13, 4),
+('Mise à jour du statut', 'Statut : À faire -> En cours', NOW() - INTERVAL 19 DAY,  15, 9),
+('Mise à jour du statut', 'Statut : À faire -> En cours', NOW() - INTERVAL 4 DAY,   18, 11),
+('Mise à jour du statut', 'Statut : En cours -> Terminé', NOW() - INTERVAL 13 DAY,  19, 11),
+('Commentaire',           'Les maquettes sont validées par le groupe.', NOW() - INTERVAL 13 DAY, 19, 9),
+('Mise à jour du statut', 'Statut : À faire -> En cours', NOW() - INTERVAL 10 DAY,  20, 11),
+('Commentaire',           'La file d''attente locale fonctionne, il reste les conflits.', NOW() - INTERVAL 1 DAY, 20, 10),
+('Mise à jour du statut', 'Statut : À faire -> En cours', NOW() - INTERVAL 5 DAY,   21, 10),
+('Mise à jour du statut', 'Statut : En cours -> Bloqué',  NOW() - INTERVAL 2 DAY,   21, 10),
+('Commentaire',           'Bloqué : le compte développeur n''est pas encore validé.', NOW() - INTERVAL 2 DAY, 21, 10),
+('Mise à jour du statut', 'Statut : En cours -> Terminé', NOW() - INTERVAL 50 DAY,  23, 9),
+('Mise à jour du statut', 'Statut : En cours -> Terminé', NOW() - INTERVAL 11 DAY,  24, 10);
 
 -- Mot de passe d'essai commun aux 11 comptes : Projet2026 (haché avec bcrypt)
 UPDATE utilisateur SET mot_de_passe = '$2y$10$BbMQS0fiG7VVW1GTa1.ZC.gHMjq/UDmjMiKpUQRdWKUJUNxmbYzRa';
