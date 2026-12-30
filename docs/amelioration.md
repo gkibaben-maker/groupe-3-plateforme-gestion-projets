@@ -1,12 +1,13 @@
 # Propositions d'amélioration et d'extension
 
-## 1. Notifications
-Notifier un utilisateur quand une tâche lui est assignée, quand une échéance approche ou quand un commentaire le mentionne.
-Nouvelle table : NOTIFICATION (id, message, lu, date, id_utilisateur)
+Les notifications et l'historique des actions, proposés dans la première version, font maintenant partie du modèle (tables NOTIFICATION et ACTIVITE).
 
-## 2. Historique des modifications
-Tracer qui a modifié quoi et quand, pour l'audit.
-Nouvelle table : HISTORIQUE (id, action, ancienne_valeur, nouvelle_valeur, date, id_utilisateur)
+## 1. Intégration de l'IA
+Proposer un planning et prévoir les retards à partir de l'historique des tâches.
+
+## 2. Gestion des risques et validation des projets
+Enregistrer les risques d'un projet et faire valider sa création par un administrateur.
+Nouvelles tables : RISQUE (id, description, probabilite, impact, id_projet), VALIDATION (id, decision, date, id_projet, id_utilisateur)
 
 ## 3. Sous-tâches et dépendances
 Découper une tâche en sous-tâches et indiquer qu'une tâche dépend d'une autre, pour faire un diagramme de Gantt.
@@ -26,4 +27,4 @@ Passer d'un rôle global à des permissions par projet : lecture, écriture, adm
 Graphiques d'avancement, export PDF / Excel des rapports, vue calendrier et vue Kanban.
 
 ## 8. Sécurité
-Hachage des mots de passe, double authentification, journal de connexion.
+Double authentification et journal de connexion. Les mots de passe sont déjà hachés.
