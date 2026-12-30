@@ -39,7 +39,8 @@ La connexion à MySQL se règle dans `config.php`. Avant une vraie mise en servi
 | `inc/statistiques.php` | Page Statistiques et graphiques |
 | `inc/rapports.php` | Page Rapports, bilan par membre et prévision des retards |
 | `inc/export_excel.php` | Export Excel (.xlsx), sans bibliothèque |
-| `inc/rapport_pdf.php` | Rapports en PDF, avec la bibliothèque FPDF (`bibliotheque/fpdf`, licence libre) |
+| `inc/rapport_pdf.php` | Contenu des rapports PDF : données, tableaux et graphiques de la plateforme |
+| `inc/pdf.php` | Mise en page des rapports PDF, 3 pages au plus, avec la bibliothèque FPDF (`bibliotheque/fpdf`, licence libre) |
 | `inc/fonctions.php` | Accès à la base et composants communs |
 | `inc/icones.php` | Icônes Lucide (licence ISC) |
 | `inc/installation.php` | Création et mise à niveau automatiques de la base |

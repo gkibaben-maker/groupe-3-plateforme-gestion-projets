@@ -1,116 +1,88 @@
 <?php
-// Rapports en PDF (un projet, ou tous les projets visibles), écrits avec la bibliothèque FPDF (bibliotheque/fpdf, licence libre).
-require_once __DIR__ . '/../bibliotheque/fpdf/fpdf.php';
+// Contenu des rapports PDF : un projet, tous les projets visibles, bilan par membre. Uniquement les données de la plateforme, sans texte généré. La mise en page est dans pdf.php.
+const SQL_TACHES_RAPPORT = "SELECT t.*, p.titre projet, (SELECT GROUP_CONCAT(CONCAT(u.prenom,' ',u.nom) ORDER BY u.nom SEPARATOR ';;') FROM assigner x JOIN utilisateur u ON u.id_utilisateur=x.id_utilisateur WHERE x.id_tache=t.id_tache) noms,
+    (SELECT DATE(MAX(z.date_heure)) FROM activite z WHERE z.id_tache=t.id_tache AND z.type='Mise à jour du statut' AND z.contenu LIKE '%-> Terminé') fini_le,
+    (SELECT DATE(MAX(z.date_heure)) FROM activite z WHERE z.id_tache=t.id_tache AND z.type='Mise à jour du statut' AND z.contenu LIKE '%-> Bloqué') bloque_le,
+    (SELECT z.contenu FROM activite z WHERE z.id_tache=t.id_tache AND z.contenu LIKE 'Bloqué : %' ORDER BY z.id_activite DESC LIMIT 1) motif
+    FROM tache t JOIN projet p ON p.id_projet=t.id_projet WHERE ";
 
-class RapportPdf extends FPDF {
-    const COULEURS = ['Terminé' => [0, 106, 98], 'En cours' => [135, 84, 0], 'Bloqué' => [166, 43, 34]];
-    // Les polices intégrées au PDF utilisent le codage Windows-1252.
-    static function t($s): string { return (string) mb_convert_encoding(str_replace("\u{202F}", "\u{A0}", (string) $s), 'Windows-1252', 'UTF-8'); }
-    function encre(array $c = [13, 33, 41]): void { $this->SetTextColor(...$c); }
-    function Footer() {
-        $this->SetY(-14); $this->SetFont('Helvetica', '', 8); $this->encre([84, 103, 111]);
-        $this->Cell(0, 6, self::t('DIT Projets, rapport du ' . date_fr(date('Y-m-d'))), 0, 0, 'L');
-        $this->SetX(-40); $this->Cell(24, 6, 'Page ' . $this->PageNo() . ' / {nb}', 0, 0, 'R');
-    }
-    function intertitre(string $s): void {
-        if ($this->GetY() > 245) $this->AddPage();
-        $this->Ln(5); $this->SetFont('Helvetica', 'B', 12); $this->encre([0, 68, 85]); $this->Cell(0, 7, self::t($s), 0, 1); $this->Ln(1);
-    }
-    function paragraphe(string $s): void { $this->SetFont('Helvetica', '', 10); $this->encre(); $this->MultiCell(0, 5.2, self::t($s)); }
-    function couper(string $s, float $l): array { // découpe un texte codé en lignes de largeur $l
-        $lignes = ['']; $k = 0;
-        foreach (explode(' ', $s) as $mot) {
-            $essai = $lignes[$k] === '' ? $mot : $lignes[$k] . ' ' . $mot;
-            if ($this->GetStringWidth($essai) <= $l) { $lignes[$k] = $essai; continue; }
-            if ($lignes[$k] !== '') $lignes[++$k] = '';
-            foreach (str_split($mot) as $c) { if ($this->GetStringWidth($lignes[$k] . $c) > $l) $lignes[++$k] = ''; $lignes[$k] .= $c; }
-        }
-        return $lignes;
-    }
-    function tableau(array $tetes, array $largeurs, array $rangs): void {
-        $entete = function () use ($tetes, $largeurs) {
-            $this->SetFont('Helvetica', 'B', 9); $this->SetFillColor(0, 68, 85); $this->SetTextColor(255, 255, 255);
-            foreach ($tetes as $i => $x) $this->Cell($largeurs[$i], 8, ' ' . self::t($x), 0, 0, 'L', true);
-            $this->Ln();
-        };
-        $entete(); $this->SetDrawColor(219, 227, 230);
-        foreach ($rangs as $r) {
-            $this->SetFont('Helvetica', '', 9); $h = 0; $cases = [];
-            foreach ($r as $i => $x) { $cases[$i] = $this->couper(self::t($x), $largeurs[$i] - 4); $h = max($h, count($cases[$i])); }
-            $h = $h * 4.6 + 3.4;
-            if ($this->GetY() + $h > 277) { $this->AddPage(); $entete(); $this->SetFont('Helvetica', '', 9); }
-            $x0 = $this->GetX(); $y0 = $this->GetY();
-            foreach ($cases as $i => $ls) {
-                $this->encre(self::COULEURS[$r[$i]] ?? [13, 33, 41]);
-                foreach ($ls as $k => $l) { $this->SetXY($x0 + array_sum(array_slice($largeurs, 0, $i)) + 1, $y0 + 1.7 + $k * 4.6); $this->Cell($largeurs[$i] - 2, 4.6, $l); }
-            }
-            $this->Line($x0, $y0 + $h, $x0 + array_sum($largeurs), $y0 + $h); $this->SetXY($x0, $y0 + $h);
-        }
-    }
-}
+function taches_rapport(array $ids): array { return $ids ? lignes(SQL_TACHES_RAPPORT . 't.id_projet IN (' . implode(',', array_fill(0, count($ids), '?')) . ') ORDER BY t.date_fin_prevue, t.id_tache', $ids) : []; }
+function noms(?string $brut, int $max = 3): string { return $brut ? enumerer(explode(';;', $brut), $max) : ''; }
+function auteur_rapport(): string { return moi()['prenom'] . ' ' . moi()['nom'] . ', ' . ['Admin' => 'administrateur', 'Chef de projet' => 'chef de projet', 'Membre' => 'membre'][moi()['role']]; }
+function perimetre(string $statut = ''): string { return (est_admin() ? 'Tous les projets de la plateforme' : 'Projets auxquels participe ' . moi()['prenom'] . ' ' . moi()['nom']) . ($statut ? ', au statut « ' . $statut . ' »' : ''); }
+function a_debloquer(array $ts): array { return array_values(array_filter($ts, function ($t) { return en_retard($t) || $t['statut'] === 'Bloqué'; })); }
 
-function nouveau_rapport(string $titre): RapportPdf {
-    $f = new RapportPdf(); $f->AliasNbPages(); $f->SetMargins(16, 16, 16); $f->SetAutoPageBreak(true, 18);
-    $f->SetTitle($titre, true); $f->SetCreator('DIT Projets');
-    return $f;
+
+// ---- Parties communes aux rapports ----
+function chiffres_taches(array $ts): array {
+    $c = array_count_values(array_column($ts, 'statut')) + array_fill_keys(STATUTS_TACHE, 0); $r = count(array_filter($ts, 'en_retard'));
+    return ['Tâches' => (string) count($ts), 'Terminées' => (string) $c['Terminé'], 'En cours' => (string) $c['En cours'], 'Bloquées' => (string) $c['Bloqué'], 'À faire' => (string) $c['À faire'], 'En retard' => $r ? [(string) $r, RapportPdf::ROUGE] : '0'];
 }
+function tableau_retards(RapportPdf $f, array $pb, int $max, bool $projet): void { // tâches en retard ou bloquées, avec le motif saisi par l'équipe
+    if (!$pb) return;
+    $f->section('Retards et blocages');
+    $f->tableau('tâches en retard ou bloquées', array_merge([['Tâche', $projet ? 36 : 46, 'L']], $projet ? [['Projet', 29, 'L']] : [], [['Responsables', $projet ? 31 : 38, 'L'], ['Fin prévue', 20, 'L'], ['Retard', 14, 'C'], ['Motif du blocage', $projet ? 36 : 48, 'L']]), array_map(function ($t) use ($projet) {
+        $m = trim((string) preg_replace('/^Bloqué : /u', '', (string) $t['motif'])); $m = mb_strtoupper(mb_substr($m, 0, 1)) . mb_substr($m, 1); $j = -ecart_jours($t['date_fin_prevue']);
+        return array_merge([resserrer($t['titre'], 90)], $projet ? [resserrer($t['projet'], 80)] : [], [noms($t['noms']) ?: 'Non assignée', date_num($t['date_fin_prevue']), en_retard($t) ? ["$j\u{A0}j", RapportPdf::ROUGE] : '-', $t['statut'] === 'Bloqué' ? (resserrer($m, 140) ?: 'Non précisé') : '-']);
+    }, $pb), $max);
+}
+function figure_equipe(RapportPdf $f, array $eq, int $max): void {
+    $f->barres('tâches terminées (bleu) et restantes (gris) par personne' . (count($eq) > $max ? " ($max personnes sur " . count($eq) . ')' : ''), array_map(function ($m) { return [$m['nom'], (int) $m['finies'], $m['total'] - $m['finies'], $m['finies'] . ' sur ' . $m['total'] . ($m['retard'] ? ', ' . $m['retard'] . ' en retard' : ''), $m['retard'] ? RapportPdf::ROUGE : RapportPdf::NOIR]; }, array_slice($eq, 0, $max)), max(array_column($eq, 'total')));
+}
+function plus_charges(array $l): array { usort($l, function ($a, $b) { return [$b['total'], $a['nom']] <=> [$a['total'], $b['nom']]; }); return $l; }
+function avec_taches(array $l): array { return array_values(array_filter($l, function ($m) { return $m['total'] > 0; })); }
+function fin_courbe(array $ts, string $fin): string { return max($fin, max(array_column($ts, 'date_fin_prevue'))); }
 
 function telecharger_rapport(int $id): void {
-    $p = projet_visible($id); $f = nouveau_rapport($p['titre']);
-    ecrire_projet($f, $p);
-    envoyer_fichier('Rapport ' . nom_fichier_sur($p['titre']) . '.pdf', $f->Output('S'));
+    $p = projet_visible($id); $ts = taches_rapport([$id]); $r = donnees_rapport($p); $eq = avec_taches(plus_charges(bilan_membres([$id]))); $auj = date('Y-m-d'); $actif = in_array($p['statut'], ['En cours', 'En pause'], true); $v = prevision($p);
+    $mots = lignes("SELECT z.date_heure, z.contenu, t.titre, CONCAT(u.prenom,' ',u.nom) auteur FROM activite z JOIN tache t ON t.id_tache=z.id_tache LEFT JOIN utilisateur u ON u.id_utilisateur=z.id_utilisateur WHERE t.id_projet=? AND z.type='Commentaire' AND z.contenu NOT LIKE 'Bloqué : %' ORDER BY z.date_heure DESC, z.id_activite DESC LIMIT 6", [$id]);
+    $pdf = composer_rapport('Rapport d\'avancement, ' . $p['titre'], function (RapportPdf $f, int $max, float $h) use ($p, $ts, $r, $eq, $auj, $actif, $v, $mots) {
+        $fiche = ['Description' => resserrer($p['description'], $max > 10 ? 700 : 300) ?: 'Non renseignée', 'Équipe' => $p['equipe'], 'Chef de projet' => resserrer($r['chefs'], 160) ?: 'Non désigné', 'Membres' => resserrer($r['membres'], $max > 10 ? 400 : 160) ?: 'Aucun', 'Période prévue' => 'Du ' . date_longue($p['date_debut']) . ' au ' . date_longue($p['date_fin_prevue'])];
+        if ($v['fin']) $fiche['Fin estimée'] = date_longue($v['fin']);
+        $f->entete_rapport('Rapport d\'avancement', 'Projet «' . "\u{A0}" . resserrer($p['titre'], 150) . "\u{A0}»", $fiche + ['Budget' => montant($p['budget']), 'Statut, priorité' => $p['statut'] . ', priorité ' . mb_strtolower($p['priorite']), 'Établi par' => auteur_rapport()]);
+        $f->section('Avancement'); $f->chiffres('chiffres du projet', chiffres_taches($ts) + ['Avancement' => round($p['avancement']) . ' %'] + ($actif ? ['Durée écoulée' => round(temps_ecoule($p)) . ' %'] : []));
+        if (count($ts) > 1 && $p['statut'] !== 'En planification') $f->courbe('tâches prévues et tâches terminées', $ts, min($p['date_debut'], min(array_column($ts, 'date_debut_prevue'))), fin_courbe($ts, max($p['date_fin_prevue'], $actif ? $auj : '')), $h);
+        if ($ts) { $f->section('Tâches'); $f->tableau('liste des tâches', [['Tâche', 47, 'L'], ['Responsables', 38, 'L'], ['Début', 20, 'L'], ['Fin prévue', 20, 'L'], ['État', 18, 'L'], ['Avancement', 23, 'R']], array_map(function ($t) { return [resserrer($t['titre'], 90), noms($t['noms']) ?: 'Non assignée', date_num($t['date_debut_prevue']), en_retard($t) ? [date_num($t['date_fin_prevue']), RapportPdf::ROUGE] : date_num($t['date_fin_prevue']), $t['statut'], $t['avancement'] . ' %']; }, $ts), $max); }
+        tableau_retards($f, a_debloquer($ts), min($max, 10), false);
+        if (count($eq) > 1) { $f->section('Répartition des tâches'); figure_equipe($f, $eq, min($max, 10)); }
+        if ($r['docs']) { $f->section('Documents'); $f->tableau('documents du projet', [['Fichier', 76, 'L'], ['Type', 22, 'L'], ['Ajouté par', 44, 'L'], ['Date', 24, 'L']], array_map(function ($d) { return [resserrer($d['nom_fichier'], 90), $d['type'], $d['auteur'] ?: 'Compte supprimé', date_num($d['date_upload'])]; }, array_reverse($r['docs'])), min($max, 6)); }
+        if ($mots) { $f->section('Commentaires'); $f->tableau('derniers commentaires de l\'équipe', [['Date', 21, 'L'], ['Auteur', 36, 'L'], ['Tâche', 42, 'L'], ['Commentaire', 67, 'L']], array_map(function ($m) { return [date_num($m['date_heure']), $m['auteur'] ?: 'Compte supprimé', resserrer($m['titre'], 60), resserrer($m['contenu'], 200)]; }, $mots), min($max, 6)); }
+    });
+    envoyer_fichier('Rapport ' . nom_fichier_sur($p['titre']) . '.pdf', $pdf);
 }
 
-// Tous les projets visibles par la personne : une synthèse, puis le détail de chaque projet.
+// Tous les projets visibles, ou ceux qui ont le statut choisi. Le détail d'un projet est dans son propre rapport.
 function telecharger_rapports(string $statut): void {
-    $statut = in_array($statut, STATUTS_PROJET, true) ? $statut : '';
-    $l = projets_rapport($statut);
+    $statut = in_array($statut, STATUTS_PROJET, true) ? $statut : ''; $l = projets_rapport($statut); $auj = date('Y-m-d');
     if (!$l) throw new ErreurMetier('Aucun projet à mettre dans le rapport.');
-    $f = nouveau_rapport('Rapport des projets');
-    titre_rapport($f, (est_admin() ? 'Tous les projets' : 'Projets de ' . moi()['prenom'] . ' ' . moi()['nom']) . ($statut ? ', statut « ' . $statut . ' »' : ''), 'Rapport des projets');
-    $s = function (string $c) use ($l) { return (int) array_sum(array_column($l, $c)); };
-    $f->paragraphe(pluriel(count($l), 'projet') . ', ' . pluriel($s('nb'), 'tâche') . ' dont ' . pluriel($s('finies'), 'terminée') . ', ' . $s('retard') . ' en retard et ' . pluriel($s('bloquees'), 'bloquée') . '. Budget total : ' . montant(array_sum(array_column($l, 'budget'))) . '.');
-    $f->Ln(4);
-    $f->tableau(['Projet', 'Statut', 'Échéance', 'Prévision', 'Avancé', 'Terminées', 'Budget'], [39, 27, 24, 34, 14, 19, 21], array_map(function ($p) { return [$p['titre'], $p['statut'], date_fr($p['date_fin_prevue']), prevision($p)['niveau'] ? prevision($p)['texte'] : '', round($p['avancement']) . ' %', $p['finies'] . ' sur ' . $p['nb'], nombre($p['budget'])]; }, $l));
-    foreach ($l as $p) ecrire_projet($f, $p);
-    envoyer_fichier('Rapport des projets' . ($statut ? ' ' . mb_strtolower($statut) : '') . ' ' . date('Y-m-d') . '.pdf', $f->Output('S'));
-}
-
-function titre_rapport(RapportPdf $f, string $sur, string $titre): void {
-    $f->AddPage(); $f->SetFillColor(0, 68, 85); $f->Rect(0, 0, 210, 4, 'F');
-    $f->SetFont('Helvetica', '', 10); $f->encre([84, 103, 111]); $f->MultiCell(0, 6, RapportPdf::t($sur), 0, 'L');
-    $f->SetFont('Helvetica', 'B', 20); $f->encre([0, 68, 85]); $f->MultiCell(0, 9, RapportPdf::t($titre), 0, 'L');
-    $f->Ln(3);
+    $ids = array_map('intval', array_column($l, 'id_projet')); $ts = taches_rapport($ids); $eq = avec_taches(plus_charges(bilan_membres($ids)));
+    $chefs = array_column(lignes("SELECT pa.id_projet, GROUP_CONCAT(CONCAT(u.prenom,' ',u.nom) ORDER BY u.nom SEPARATOR ';;') c FROM participer pa JOIN utilisateur u ON u.id_utilisateur=pa.id_utilisateur WHERE pa.role_dans_projet='Chef' GROUP BY pa.id_projet"), 'c', 'id_projet');
+    $rang = ['risque' => 0, 'surveiller' => 1, 'ok' => 2, '' => 3]; $actifs = array_values(array_filter($l, function ($p) { return in_array($p['statut'], ['En cours', 'En pause'], true); })); usort($actifs, function ($a, $b) use ($rang) { return $rang[prevision($a)['niveau']] <=> $rang[prevision($b)['niveau']]; });
+    $pdf = composer_rapport('Rapport d\'activité des projets', function (RapportPdf $f, int $max, float $h) use ($l, $ts, $eq, $chefs, $actifs, $statut, $auj) {
+        $f->entete_rapport('Rapport d\'activité des projets', 'Situation au ' . date_longue($auj), ['Projets concernés' => perimetre($statut), 'Budget total' => montant(array_sum(array_column($l, 'budget'))), 'Établi par' => auteur_rapport()]);
+        $c = array_count_values(array_column($l, 'statut')); $f->section('Chiffres clés'); $f->chiffres('nombre de projets par statut', ['Projets' => (string) count($l), 'En planification' => (string) ($c['En planification'] ?? 0), 'En cours' => (string) ($c['En cours'] ?? 0), 'En pause' => (string) ($c['En pause'] ?? 0), 'Terminés' => (string) ($c['Terminé'] ?? 0)]);
+        $f->chiffres('nombre de tâches par état', chiffres_taches($ts));
+        $f->section('État des projets'); $f->tableau('situation de chaque projet', [['Projet', 45, 'L'], ['Chef de projet', 35, 'L'], ['Statut', 26, 'L'], ['Fin prévue', 20, 'L'], ['Tâches', 16, 'R'], ['Avancement', 24, 'R']], array_map(function ($p) use ($chefs, $auj) { return [resserrer($p['titre'], 90), noms($chefs[$p['id_projet']] ?? '', 2) ?: 'Non désigné', $p['statut'], $p['statut'] !== 'Terminé' && $p['date_fin_prevue'] < $auj ? [date_num($p['date_fin_prevue']), RapportPdf::ROUGE] : date_num($p['date_fin_prevue']), $p['finies'] . ' sur ' . $p['nb'], round($p['avancement']) . ' %']; }, $l), $max);
+        if ($actifs) $f->barres('avancement (barre bleue) et durée écoulée (trait noir) des projets actifs', array_map(function ($p) { $v = prevision($p); return [$p['titre'], round($p['avancement']), 100 - round($p['avancement']), $v['texte'], $v['niveau'] === 'risque' ? RapportPdf::ROUGE : RapportPdf::NOIR, temps_ecoule($p)]; }, array_slice($actifs, 0, min($max, 12))), 100, 50, 46);
+        if (count($ts) > 1) $f->courbe('tâches prévues et tâches terminées, tous projets du rapport', $ts, min(array_column($ts, 'date_debut_prevue')), fin_courbe($ts, ''), $h);
+        tableau_retards($f, a_debloquer($ts), min($max, 12), true);
+        if (count($eq) > 1) { $f->section('Répartition des tâches'); figure_equipe($f, $eq, min($max, 10)); }
+        $suite = array_values(array_filter($ts, function ($t) use ($auj) { return !in_array($t['statut'], ['Terminé', 'Bloqué'], true) && $t['date_fin_prevue'] >= $auj; }));
+        if ($suite) { $f->section('Prochaines échéances'); $f->tableau('tâches ouvertes, par date de fin', [['Fin prévue', 23, 'L'], ['Tâche', 52, 'L'], ['Projet', 47, 'L'], ['Responsables', 44, 'L']], array_map(function ($t) { return [date_num($t['date_fin_prevue']), resserrer($t['titre'], 90), resserrer($t['projet'], 80), noms($t['noms'], 2) ?: 'Non assignée']; }, $suite), min($max, 10)); }
+    });
+    envoyer_fichier('Rapport des projets' . ($statut ? ' ' . mb_strtolower($statut) : '') . ' ' . $auj . '.pdf', $pdf);
 }
 
 function telecharger_membres(int $projet): void {
-    $p = $projet ? projet_visible($projet) : null; $l = bilan_membres($p ? [$projet] : []);
-    if (!$l) throw new ErreurMetier('Aucune personne à mettre dans le bilan.');
-    $f = nouveau_rapport('Bilan par membre');
-    titre_rapport($f, $p ? 'Projet ' . $p['titre'] : (est_admin() ? 'Tous les projets' : 'Projets de ' . moi()['prenom'] . ' ' . moi()['nom']), 'Bilan par membre');
-    $f->tableau(['Personne', 'Rôle', 'Projets', 'Tâches', 'Terminées', 'En cours', 'Bloquées', 'À faire', 'En retard'], [38, 27, 15, 14, 19, 16, 17, 14, 18], array_map(function ($m) { return array_map('strval', [$m['nom'], $m['role'], $m['projets'], $m['total'], $m['finies'], $m['cours'], $m['bloquees'], $m['afaire'], $m['retard']]); }, $l));
-    $f->Ln(4); $f->paragraphe('Une tâche assignée à plusieurs personnes compte pour chacune.');
-    envoyer_fichier('Bilan par membre' . ($p ? ' ' . nom_fichier_sur($p['titre']) : '') . ' ' . date('Y-m-d') . '.pdf', $f->Output('S'));
-}
-
-function ecrire_projet(RapportPdf $f, array $p): void {
-    $r = donnees_rapport($p); $t = ['RapportPdf', 't']; $v = prevision($p);
-    titre_rapport($f, 'Rapport de projet, ' . $p['equipe'], $p['titre']);
-    if ($p['description']) $f->paragraphe($p['description']);
-    $f->Ln(4);
-    foreach (['Statut' => $p['statut'], 'Priorité' => $p['priorite'], 'Période' => date_fr($p['date_debut']) . ' au ' . date_fr($p['date_fin_prevue']), 'Budget' => montant($p['budget']), 'Chefs de projet' => $r['chefs'] ?: 'Aucun', 'Membres' => $r['membres'] ?: 'Aucun'] + ($v['niveau'] ? ['Prévision' => $v['texte'] . ($v['fin'] ? ', fin estimée le ' . date_fr($v['fin']) : '')] : []) as $nom => $v) {
-        $f->SetFont('Helvetica', '', 10); $f->encre([84, 103, 111]); $f->Cell(36, 6, $t($nom)); $f->encre(); $f->MultiCell(0, 6, $t($v), 0, 'L');
-    }
-    $f->intertitre('Avancement : ' . round($p['avancement']) . ' %');
-    $y = $f->GetY(); $f->SetFillColor(233, 238, 240); $f->Rect(16, $y, 178, 4, 'F'); $f->SetFillColor(0, 138, 128); if ($p['avancement'] > 0) $f->Rect(16, $y, 178 * $p['avancement'] / 100, 4, 'F');
-    $f->SetY($y + 7); $f->paragraphe($r['resume']);
-    if ($r['attention']) { $f->intertitre('Points d\'attention'); foreach ($r['attention'] as [$a, $b]) $f->paragraphe("\u{2022} " . $a . $b); }
-    if ($r['taches']) {
-        $f->intertitre('Tâches');
-        $f->tableau(['Tâche', 'Assignée à', 'Période', 'Priorité', 'Statut', 'Avancé'], [48, 42, 36, 18, 19, 15], array_map(function ($x) { return [$x['titre'], $x['noms'] ?? 'Backlog', date_courte($x['date_debut_prevue']) . ' au ' . date_courte($x['date_fin_prevue']), $x['priorite'], $x['statut'], $x['avancement'] . ' %']; }, $r['taches']));
-    }
-    if ($r['docs']) {
-        $f->intertitre('Documents');
-        $f->tableau(['Fichier', 'Déposé par', 'Date', 'Taille'], [76, 50, 32, 20], array_map(function ($d) { return [$d['nom_fichier'], $d['auteur'] ?? 'Compte supprimé', date_fr($d['date_upload']), taille((int) $d['taille_ko'])]; }, $r['docs']));
-    }
+    $p = $projet ? projet_visible($projet) : null; $tous = plus_charges(bilan_membres($p ? [$projet] : []));
+    if (!$tous) throw new ErreurMetier('Aucune personne à mettre dans le bilan.');
+    $ts = taches_rapport($p ? [$projet] : array_map('intval', array_column(projets_rapport(), 'id_projet'))); $eq = avec_taches($tous);
+    $pdf = composer_rapport('Bilan par membre', function (RapportPdf $f, int $max, float $h) use ($p, $tous, $ts, $eq) {
+        $f->entete_rapport('Bilan par membre', 'Situation au ' . date_longue(date('Y-m-d')), ['Projets concernés' => $p ? $p['titre'] : perimetre(), 'Établi par' => auteur_rapport()]);
+        $f->section('Chiffres clés'); $f->chiffres('nombre de tâches par état', ['Personnes' => (string) count($tous)] + chiffres_taches($ts) + ['Non assignées' => (string) count(array_filter($ts, function ($t) { return !$t['noms']; }))]);
+        if ($eq) { $f->section('Répartition des tâches'); figure_equipe($f, $eq, min($max, 14)); }
+        $f->section('Détail par personne'); $f->tableau('tâches de chaque personne', [['Personne', 39, 'L'], ['Rôle', 26, 'L'], ['Projets', 15, 'R'], ['Terminées', 19, 'R'], ['En cours', 18, 'R'], ['Bloquées', 17, 'R'], ['À faire', 14, 'R'], ['En retard', 18, 'R']], array_map(function ($m) { return [$m['nom'], $m['role'], $m['projets'], $m['finies'], $m['cours'], $m['bloquees'], $m['afaire'], $m['retard'] ? [$m['retard'], RapportPdf::ROUGE] : '0']; }, $tous), $max);
+        tableau_retards($f, a_debloquer($ts), min($max, 12), !$p);
+    });
+    envoyer_fichier('Bilan par membre' . ($p ? ' ' . nom_fichier_sur($p['titre']) : '') . ' ' . date('Y-m-d') . '.pdf', $pdf);
 }

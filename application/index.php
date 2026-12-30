@@ -4,7 +4,7 @@ ini_set('display_errors', '0');
 session_name('groupe3_gestion_projets');
 session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax']);
 session_start();
-foreach (['icones', 'fonctions', 'installation', 'actions', 'pages', 'statistiques', 'rapports', 'rapport_pdf', 'export_excel'] as $f) require __DIR__ . "/inc/$f.php";
+foreach (['icones', 'fonctions', 'installation', 'actions', 'pages', 'statistiques', 'rapports', 'pdf', 'rapport_pdf', 'export_excel'] as $f) require __DIR__ . "/inc/$f.php";
 header('X-Frame-Options: DENY');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: same-origin');
