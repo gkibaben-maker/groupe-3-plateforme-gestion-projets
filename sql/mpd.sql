@@ -26,7 +26,7 @@ CREATE TABLE utilisateur (
   CONSTRAINT ck_utilisateur_telephone CHECK (telephone IS NULL OR telephone REGEXP '^[+]?[0-9][0-9 ]{6,18}[0-9]$'),
   CONSTRAINT ck_utilisateur_nom CHECK (CHAR_LENGTH(TRIM(nom)) >= 2 AND CHAR_LENGTH(TRIM(prenom)) >= 2),
   CONSTRAINT ck_utilisateur_actif CHECK (actif IN (0, 1))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='version 2';
 
 CREATE TABLE equipe (
   id_equipe     INT UNSIGNED NOT NULL AUTO_INCREMENT,

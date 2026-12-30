@@ -1,6 +1,7 @@
 <?php
 // La base se prépare toute seule : création au premier lancement, mise à niveau si elle vient d'une version précédente.
 // Aucune donnée existante n'est effacée. Seul un administrateur peut revenir aux données d'essai, depuis son profil.
+const VERSION_BASE = 'version 2'; // écrite en commentaire de la table utilisateur par mpd.sql
 const SCRIPTS_SQL = ['mpd.sql', 'donnees/test.sql', 'triggers.sql'];
 
 // Renvoie 'ok', 'serveur' (MySQL injoignable), 'etrangere' (une autre base porte ce nom) ou 'echec'.
@@ -26,9 +27,10 @@ function etat_base(PDO $pdo): string {
     if (!$t) return 'absente';
     if (array_diff(['utilisateur', 'equipe', 'appartenir', 'projet', 'participer', 'tache', 'assigner', 'activite', 'document', 'notification'], $t)) return 'etrangere';
     $r = $pdo->prepare("SELECT (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = ? AND table_name = 'utilisateur' AND column_name IN ('mot_de_passe','actif'))
-        + (SELECT COUNT(*) FROM information_schema.triggers WHERE trigger_schema = ? AND trigger_name = 'trg_activite_apres_ajout')");
-    $r->execute([config()['base'], config()['base']]);
-    return (int) $r->fetchColumn() === 3 ? 'ok' : 'ancienne';
+        + (SELECT COUNT(*) FROM information_schema.triggers WHERE trigger_schema = ? AND trigger_name = 'trg_activite_apres_ajout')
+        + (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = ? AND table_name = 'utilisateur' AND table_comment = ?)");
+    $r->execute([config()['base'], config()['base'], config()['base'], VERSION_BASE]);
+    return (int) $r->fetchColumn() === 4 ? 'ok' : 'ancienne';
 }
 
 function creer_base(PDO $pdo): void {
@@ -48,7 +50,13 @@ function mettre_a_niveau(): void {
         preg_match_all('/CONSTRAINT (ck_\w+)\s+(CHECK \(.*?\))(?=,?\s*(?:\n\s*CONSTRAINT|\n\s*$|$))/s', $corps, $regles, PREG_SET_ORDER);
         foreach ($regles as [, $nom, $regle]) try { $pdo->exec("ALTER TABLE $table ADD CONSTRAINT $nom $regle"); } catch (PDOException $x) { error_log("$nom : " . $x->getMessage()); }
     }
+    // Version 2 : dans les données d'essai, Joseph devient administrateur à la place d'Awa. Fait une seule fois.
+    if (config()['demo'] && $pdo->query("SELECT COUNT(*) FROM utilisateur WHERE actif = 1 AND ((email = 'awa.diop@example.org' AND role = 'Admin') OR (email = 'joseph@exemple.com' AND role = 'Chef de projet'))")->fetchColumn() == 2) {
+        $pdo->exec("UPDATE utilisateur SET role = 'Admin' WHERE email = 'joseph@exemple.com'");
+        $pdo->exec("UPDATE utilisateur SET role = 'Chef de projet' WHERE email = 'awa.diop@example.org'");
+    }
     executer_script($pdo, 'triggers.sql');
+    $pdo->exec("ALTER TABLE utilisateur COMMENT = '" . VERSION_BASE . "'"); // en dernier : une mise à niveau interrompue recommence
 }
 
 function reinitialiser_base(): void {

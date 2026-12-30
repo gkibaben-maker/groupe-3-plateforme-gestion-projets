@@ -17,7 +17,7 @@ foreach ([[4, 30, 'fini', 0], [22, 34, 'fini', 1], [38, 26, 'cours', 0], [30, 44
 <?= champ('mot_de_passe', 'Mot de passe', '<div class="avec-bouton"><input id="f-mot_de_passe" type="password" name="mot_de_passe" required autocomplete="current-password"><button type="button" class="btn-icone" data-voir aria-label="Afficher le mot de passe">' . ic('eye') . '</button></div>') ?>
 <button class="btn principal large">Se connecter</button></form>
 <?php if (config()['demo']): ?><div class="demo"><p>Comptes de démonstration</p><?php
-foreach ([['awa.diop@example.org', 'Admin', 'Awa Diop'], ['gloria@exemple.com', 'Chef de projet', 'Gloria Kindi BATEIN'], ['william@exemple.com', 'Membre', 'William Ndala']] as $k => [$m, $r, $n])
+foreach ([['joseph@exemple.com', 'Admin', 'Joseph MUSENGA'], ['gloria@exemple.com', 'Chef de projet', 'Gloria Kindi BATEIN'], ['william@exemple.com', 'Membre', 'William Ndala']] as $k => [$m, $r, $n])
     echo '<button type="button" data-demo="' . e($m) . '">' . avatar($n, $k + 3) . '<span><b>' . e($n) . '</b>' . e($r) . '</span></button>'; ?></div><?php endif ?>
 </main></div><?php }
 
@@ -35,20 +35,25 @@ function page_accueil(): void {
         WHERE $f AND t.statut<>'Terminé' AND (t.date_fin_prevue<CURDATE() OR t.statut='Bloqué') GROUP BY t.id_tache, p.titre ORDER BY t.date_fin_prevue LIMIT 6", $a);
     $projets = lignes("SELECT p.*, COALESCE(AVG(t.avancement),0) avancement FROM projet p LEFT JOIN tache t ON t.id_projet=p.id_projet WHERE $f AND p.statut IN ('En cours','En pause') GROUP BY p.id_projet ORDER BY p.date_fin_prevue LIMIT 6", $a);
     $act = lignes("SELECT a.*, t.titre tache, CONCAT(u.prenom,' ',u.nom) auteur FROM activite a JOIN tache t ON t.id_tache=a.id_tache JOIN projet p ON p.id_projet=t.id_projet
-        LEFT JOIN utilisateur u ON u.id_utilisateur=a.id_utilisateur WHERE $f ORDER BY a.date_heure DESC, a.id_activite DESC LIMIT 3", $a);
+        LEFT JOIN utilisateur u ON u.id_utilisateur=a.id_utilisateur WHERE $f ORDER BY a.date_heure DESC, a.id_activite DESC LIMIT 5", $a);
     $par = array_map('intval', array_column(lignes("SELECT t.statut, COUNT(*) n FROM tache t JOIN projet p ON p.id_projet=t.id_projet WHERE $f GROUP BY t.statut", $a), 'n', 'statut')) + array_fill_keys(STATUTS_TACHE, 0);
     $resume = $c['retard'] ? pluriel((int) $c['retard'], 'tâche est en retard', 'tâches sont en retard') . ($c['bloquees'] ? ' et ' . pluriel((int) $c['bloquees'], 'est bloquée', 'sont bloquées') : '') . '.' : 'Aucune tâche en retard.';
     entete('Bonjour ' . moi()['prenom'], e($resume));
+    // Hauteurs estimées des deux colonnes, en pixels : l'activité récente complète la plus courte. Si elles sont proches, elle occupe toute la largeur, en bas.
+    $haut = function (int $n, int $ligne, int $base, int $vide) { return $n ? $base + $n * $ligne : $vide; };
+    $manque = $haut(count($miennes), 66, 86, 222) + ($c['total'] ? 455 : 180) - $haut(count($alertes), 66, 86, 222) - $haut(count($projets), 52, 172, 222);
+    $cote = abs($manque) < 150 ? 'bas' : ($manque > 0 ? 'gauche' : 'droite');
+    if ($cote === 'bas') $act = array_slice($act, 0, 3); else $act = array_slice($act, 0, max(2, min(5, (int) round((abs($manque) - 70) / ($cote === 'gauche' ? 95 : 110)))));
     $taux = $c['total'] ? round(100 * $c['finies'] / $c['total']) : 0; ?>
 <dl class="indicateurs"><?= indicateur('Projets en cours', $c['actifs'], 'sur ' . pluriel((int) $c['projets'], 'projet')) . indicateur('Tâches terminées', $taux . "\u{A0}%", $c['finies'] . ' sur ' . $c['total'])
     . indicateur('À rendre sous 7 jours', $c['semaine'], pluriel((int) $c['ouvertes'], 'tâche ouverte', 'tâches ouvertes')) . indicateur('En retard', $c['retard'], pluriel((int) $c['bloquees'], 'tâche bloquée', 'tâches bloquées'), $c['retard'] ? 'mal' : '') ?></dl>
-<div class="grille g-2-1 colonnes2"><div><section class="bloc"><header><h2>À débloquer</h2><span><?= count($alertes) ?></span></header><?= $alertes ? '' : vide('circle-check', 'Rien à signaler', 'Aucune tâche bloquée ou en retard.') ?>
+<div class="grille g-2-1 colonnes2 accueil"><div><section class="bloc"><header><h2>À débloquer</h2><span><?= count($alertes) ?></span></header><?= $alertes ? '' : vide('circle-check', 'Rien à signaler', 'Aucune tâche bloquée ou en retard.') ?>
 <ul class="rangs"><?php foreach ($alertes as $t): ?><li><a href="<?= e(url('tache', ['id' => $t['id_tache']])) ?>"><?= statut($t['statut']) ?><span class="titre"><b><?= e($t['titre']) ?></b><small><?= e($t['projet']) ?></small></span><span class="fin"><?= echeance($t) ?></span><?= avatars($t['gens'], 3) ?></a></li><?php endforeach ?></ul></section>
-<section class="bloc"><header><h2>Projets actifs : avancement et temps écoulé</h2><a href="<?= e(url('statistiques')) ?>">Statistiques</a></header><?php graphe_avancement($projets) ?></section></div>
+<section class="bloc"><header><h2>Projets actifs : avancement et temps écoulé</h2><a href="<?= e(url('statistiques')) ?>">Statistiques</a></header><?php graphe_avancement($projets) ?></section><?php if ($cote === 'gauche') activite_recente($act) ?></div>
 <div><section class="bloc"><header><h2>Mes prochaines tâches</h2><a href="<?= e(url('taches')) ?>">Tout voir</a></header><?= $miennes ? '' : vide('list-checks', 'Aucune tâche ouverte', 'Vos prochaines tâches s\'afficheront ici.') ?>
 <ul class="rangs"><?php foreach ($miennes as $t): ?><li><a href="<?= e(url('tache', ['id' => $t['id_tache']])) ?>"><span class="titre"><b><?= e($t['titre']) ?></b><small><?= e($t['projet']) ?></small></span><span class="fin"><?= echeance($t) ?></span></a></li><?php endforeach ?></ul></section>
-<section class="bloc"><header><h2>Répartition des tâches</h2></header><?php graphe_anneau($par, (int) $c['total']) ?></section>
-<section class="bloc"><header><h2>Activité récente</h2></header><?php fil($act, true) ?></section></div></div><?php }
+<section class="bloc"><header><h2>Répartition des tâches</h2></header><?php graphe_anneau($par, (int) $c['total']) ?></section><?php if ($cote === 'droite') activite_recente($act) ?></div></div><?php if ($cote === 'bas') activite_recente($act, true); }
+function activite_recente(array $act, bool $largeur = false): void { echo '<section class="bloc' . ($largeur ? ' en-largeur' : '') . '"><header><h2>Activité récente</h2></header>'; fil($act, true); echo '</section>'; }
 
 function indicateur(string $nom, $val, string $note, string $classe = ''): string { return "<div class=\"$classe\"><dt>" . e($nom) . '</dt><dd>' . $val . '</dd><p>' . e($note) . '</p></div>'; }
 

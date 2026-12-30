@@ -11,7 +11,7 @@ USE groupe3_gestion_projets;
 -- toujours des tâches en retard et des échéances proches à montrer.
 
 INSERT INTO utilisateur (id_utilisateur, nom, prenom, email, telephone, role, date_inscription) VALUES
-(1, 'Diop',   'Awa',      'awa.diop@example.org',      '+221 77 000 00 01', 'Admin',          NOW() - INTERVAL 300 DAY),
+(1, 'Diop',   'Awa',      'awa.diop@example.org',      '+221 77 000 00 01', 'Chef de projet', NOW() - INTERVAL 300 DAY),
 (2, 'Ndiaye', 'Moussa',   'moussa.ndiaye@example.org', '+221 77 000 00 02', 'Chef de projet', NOW() - INTERVAL 280 DAY),
 (3, 'Fall',   'Fatou',    'fatou.fall@example.org',    '+221 77 000 00 03', 'Chef de projet', NOW() - INTERVAL 260 DAY),
 (4, 'Sow',    'Ibrahima', 'ibrahima.sow@example.org',  '+221 77 000 00 04', 'Membre',         NOW() - INTERVAL 220 DAY),
@@ -114,7 +114,7 @@ INSERT INTO notification (message, type, statut, date_heure, id_utilisateur) VAL
 INSERT INTO utilisateur (id_utilisateur, nom, prenom, email, telephone, role, date_inscription) VALUES
 (9,  'Kindi BATEIN', 'Gloria', 'gloria@exemple.com',  NULL, 'Chef de projet', NOW() - INTERVAL 75 DAY),
 (10, 'Ndala',  'William',       'william@exemple.com', NULL, 'Membre',         NOW() - INTERVAL 75 DAY),
-(11, 'MUSENGA', 'Joseph',       'joseph@exemple.com',  NULL, 'Chef de projet', NOW() - INTERVAL 75 DAY);
+(11, 'MUSENGA', 'Joseph',       'joseph@exemple.com',  NULL, 'Admin', NOW() - INTERVAL 75 DAY);
 
 INSERT INTO equipe (id_equipe, nom, description, date_creation, id_createur) VALUES
 (4, 'Groupe 3', 'Équipe du projet', NOW() - INTERVAL 74 DAY, 9);

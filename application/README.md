@@ -19,8 +19,8 @@ Un fichier s'ajoute depuis le bouton **Créer**, la page **Documents**, un proje
 ## Comptes d'essai (mot de passe commun : `Projet2026`)
 | Rôle | Email |
 |---|---|
-| Admin | awa.diop@example.org |
-| Chef de projet | gloria@exemple.com, joseph@exemple.com, moussa.ndiaye@example.org |
+| Admin | joseph@exemple.com |
+| Chef de projet | gloria@exemple.com, awa.diop@example.org, moussa.ndiaye@example.org |
 | Membre | william@exemple.com, mariama.ba@example.org |
 
 La connexion à MySQL se règle dans `config.php`. Avant une vraie mise en service, passer `demo` à `false` et changer les mots de passe.
