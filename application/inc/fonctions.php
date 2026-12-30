@@ -68,6 +68,8 @@ function message_base(PDOException $x): string {
 
 function e($v): string { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8'); }
 function url(string $page, array $p = []): string { return 'index.php?' . http_build_query(['page' => $page] + $p); }
+function texte_url(string $nom): string { return is_string($_GET[$nom] ?? null) ? $_GET[$nom] : ''; }
+function nom_fichier_sur(string $s): string { return trim((string) preg_replace('/[\\\\\/:*?"<>|\x00-\x1f]+/', ' ', $s)); }
 function est_ajax(): bool { return ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'fetch'; }
 function repondre_json(array $d, int $code = 200) { http_response_code($code); header('Content-Type: application/json; charset=utf-8'); echo json_encode($d, JSON_UNESCAPED_UNICODE); exit; }
 function aller(string $page, array $p = []) {

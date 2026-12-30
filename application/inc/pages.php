@@ -47,6 +47,7 @@ function page_accueil(): void {
     $taux = $c['total'] ? round(100 * $c['finies'] / $c['total']) : 0; ?>
 <dl class="indicateurs"><?= indicateur('Projets en cours', $c['actifs'], 'sur ' . pluriel((int) $c['projets'], 'projet')) . indicateur('Tâches terminées', $taux . "\u{A0}%", $c['finies'] . ' sur ' . $c['total'])
     . indicateur('À rendre sous 7 jours', $c['semaine'], pluriel((int) $c['ouvertes'], 'tâche ouverte', 'tâches ouvertes')) . indicateur('En retard', $c['retard'], pluriel((int) $c['bloquees'], 'tâche bloquée', 'tâches bloquées'), $c['retard'] ? 'mal' : '') ?></dl>
+<?php alerte_retard() ?>
 <div class="grille g-2-1 colonnes2 accueil"><div><section class="bloc"><header><h2>À débloquer</h2><span><?= count($alertes) ?></span></header><?= $alertes ? '' : vide('circle-check', 'Rien à signaler', 'Aucune tâche bloquée ou en retard.') ?>
 <ul class="rangs"><?php foreach ($alertes as $t): ?><li><a href="<?= e(url('tache', ['id' => $t['id_tache']])) ?>"><?= statut($t['statut']) ?><span class="titre"><b><?= e($t['titre']) ?></b><small><?= e($t['projet']) ?></small></span><span class="fin"><?= echeance($t) ?></span><?= avatars($t['gens'], 3) ?></a></li><?php endforeach ?></ul></section>
 <section class="bloc"><header><h2>Projets actifs : avancement et temps écoulé</h2><a href="<?= e(url('statistiques')) ?>">Statistiques</a></header><?php graphe_avancement($projets) ?></section><?php if ($cote === 'gauche') activite_recente($act) ?></div>
@@ -171,6 +172,7 @@ function page_projet(): void {
 <div><dt>Budget</dt><dd><?= montant($p['budget']) ?></dd></div><div><dt>Tâches terminées</dt><dd><?= $finies ?> sur <?= count($taches) ?></dd></div><div class="long"><dt>Avancement</dt><dd><?= barre($av) ?></dd></div></dl>
 <?php if ($p['statut'] === 'En planification' && $p['gestion']) guide_demarrage($p, $gens, $taches);
 elseif ($p['statut'] !== 'En cours') echo '<p class="avis">' . ic('lock') . ['En planification' => 'Projet en planification : préparez ses tâches, elles pourront avancer après le démarrage.', 'En pause' => 'Projet en pause : le statut et l\'avancement des tâches sont figés.', 'Terminé' => 'Projet terminé : ses tâches sont en lecture seule.'][$p['statut']] . '</p>'; ?>
+<?php avis_prevision($p + ['avancement' => $av]) ?>
 <nav class="onglets soulignes" aria-label="Vues du projet"><?php foreach ($vues as $k => [$n, $i]) echo '<a href="' . e(url('projet', ['id' => $id, 'vue' => $k])) . '"' . ($k === $vue ? ' aria-current="true"' : '') . '>' . ic($i) . $n . '</a>'; ?></nav>
 <?php if ($vue === 'tableau') vue_tableau($p, $taches);
     elseif ($vue === 'planning') { echo '<section class="bloc">'; gantt($taches, $p['date_debut'], $p['date_fin_prevue']); echo '</section>'; }
@@ -461,37 +463,6 @@ function cible_notification(array $x): string {
     $id = valeur("SELECT t.id_tache FROM tache t JOIN projet p ON p.id_projet=t.id_projet WHERE $f AND INSTR(?, t.titre)>0 ORDER BY CHAR_LENGTH(t.titre) DESC, t.id_tache DESC LIMIT 1", array_merge($a, [$x['message']]));
     return $id ? url('tache', ['id' => $id, 'lu' => $x['id_notification']]) : '';
 }
-
-// ---------------------------------------------------------------- Rapport à l'écran et en PDF (voir rapport_pdf.php)
-function donnees_rapport(array &$p): array {
-    $id = (int) $p['id_projet'];
-    $ts = lignes("SELECT t.*, (SELECT GROUP_CONCAT(CONCAT(u.prenom,' ',u.nom) ORDER BY u.nom SEPARATOR ', ') FROM assigner x JOIN utilisateur u ON u.id_utilisateur=x.id_utilisateur WHERE x.id_tache=t.id_tache) noms FROM tache t WHERE t.id_projet=? ORDER BY t.date_debut_prevue, t.id_tache", [$id]);
-    $gens = lignes("SELECT CONCAT(u.prenom,' ',u.nom) nom, pa.role_dans_projet r FROM participer pa JOIN utilisateur u ON u.id_utilisateur=pa.id_utilisateur WHERE pa.id_projet=? ORDER BY pa.role_dans_projet, u.nom", [$id]);
-    $docs = lignes("SELECT d.*, CONCAT(u.prenom,' ',u.nom) auteur FROM document d LEFT JOIN tache t ON t.id_tache=d.id_tache LEFT JOIN utilisateur u ON u.id_utilisateur=d.id_utilisateur WHERE d.id_projet=? OR t.id_projet=? ORDER BY d.date_upload", [$id, $id]);
-    $par = array_count_values(array_column($ts, 'statut')) + array_fill_keys(STATUTS_TACHE, 0); $n = count($ts);
-    $p['avancement'] = $n ? array_sum(array_column($ts, 'avancement')) / $n : 0;
-    $retards = array_filter($ts, 'en_retard'); $bloquees = array_filter($ts, function ($t) { return $t['statut'] === 'Bloqué'; });
-    $chefs = implode(', ', array_column(array_filter($gens, function ($g) { return $g['r'] === 'Chef'; }), 'nom'));
-    $membres = implode(', ', array_column(array_filter($gens, function ($g) { return $g['r'] !== 'Chef'; }), 'nom'));
-    $resume = $n ? pluriel($par['Terminé'], 'tâche terminée', 'tâches terminées') . " sur $n, {$par['En cours']} en cours, {$par['À faire']} à faire et " . pluriel($par['Bloqué'], 'bloquée') . '. ' . ($retards ? pluriel(count($retards), 'tâche est en retard', 'tâches sont en retard') . '.' : 'Aucune tâche n\'est en retard.') : 'Le projet n\'a pas encore de tâche.';
-    $attention = [];
-    foreach ($retards as $t) $attention[] = [$t['titre'], ', ' . -ecart_jours($t['date_fin_prevue']) . ' j de retard, ' . ($t['noms'] ?: 'personne assignée')];
-    foreach ($bloquees as $t) $attention[] = [$t['titre'], ', bloquée. ' . preg_replace('/^Bloqué : /u', 'Motif : ', (string) valeur("SELECT contenu FROM activite WHERE id_tache=? AND contenu LIKE 'Bloqué : %' ORDER BY id_activite DESC LIMIT 1", [$t['id_tache']]))];
-    return ['taches' => $ts, 'docs' => $docs, 'chefs' => $chefs, 'membres' => $membres, 'resume' => $resume, 'attention' => $attention];
-}
-
-function page_rapport(): void {
-    $id = (int) ($_GET['id'] ?? 0); $p = projet_visible($id);
-    ['taches' => $ts, 'docs' => $docs, 'chefs' => $chefs, 'membres' => $membres, 'resume' => $resume, 'attention' => $attention] = donnees_rapport($p);
-    echo '<p class="fil-ariane"><a href="' . e(url('projets')) . '">Projets</a>' . ic('chevron-right') . '<a href="' . e(url('projet', ['id' => $id])) . '">' . e($p['titre']) . '</a></p>';
-    entete('Rapport du projet', '', '<button type="button" class="btn" data-imprimer>' . ic('printer') . 'Imprimer</button><a class="btn principal" data-natif href="' . e(url('rapport_pdf', ['id' => $id])) . '">' . ic('download') . 'Télécharger le PDF</a>'); ?>
-<article class="bloc rapport"><p class="rapport-date">DIT Projets, rapport du <?= date_fr(date('Y-m-d')) ?></p><h2><?= e($p['titre']) ?></h2><?= $p['description'] ? '<p>' . nl2br(e($p['description'])) . '</p>' : '' ?>
-<dl class="fiche-projet"><div><dt>Statut</dt><dd><?= statut($p['statut']) ?></dd></div><div><dt>Équipe</dt><dd><?= e($p['equipe']) ?></dd></div><div><dt>Période</dt><dd><?= date_fr($p['date_debut']) ?> au <?= date_fr($p['date_fin_prevue']) ?></dd></div><div><dt>Budget</dt><dd><?= montant($p['budget']) ?></dd></div><div><dt>Chefs de projet</dt><dd><?= e($chefs) ?></dd></div><div><dt>Membres</dt><dd><?= e($membres ?: 'Aucun') ?></dd></div></dl>
-<h3>Avancement</h3><?php graphe_avancement([$p]) ?>
-<p class="texte"><?= e($resume) ?></p>
-<?php if ($attention): ?><h3>Points d'attention</h3><ul class="points"><?php foreach ($attention as [$t, $x]) echo '<li><b>' . e($t) . '</b>' . e($x) . '</li>'; ?></ul><?php endif ?>
-<?php if ($ts): ?><h3>Tâches</h3><div class="defile"><table><thead><tr><th>Tâche</th><th>Assignée à</th><th>Période</th><th>Priorité</th><th>Statut</th><th class="num">Avancement</th></tr></thead><tbody><?php foreach ($ts as $t) echo '<tr><td><b>' . e($t['titre']) . '</b></td><td>' . e($t['noms'] ?? 'Backlog') . '</td><td class="entier">' . date_courte($t['date_debut_prevue']) . ' au ' . date_courte($t['date_fin_prevue']) . '</td><td>' . e($t['priorite']) . '</td><td>' . statut($t['statut']) . '</td><td class="num">' . $t['avancement'] . ' %</td></tr>'; ?></tbody></table></div><?php endif ?>
-<?php if ($docs): ?><h3>Documents</h3><ul class="points"><?php foreach ($docs as $d) echo '<li>' . e($d['nom_fichier']) . ', ' . taille((int) $d['taille_ko']) . ', ' . e($d['auteur'] ?? 'compte supprimé') . ', ' . date_fr($d['date_upload']) . '</li>'; ?></ul><?php endif ?></article><?php }
 
 // Recherche globale (Ctrl+K) : projets, tâches et documents visibles par la personne.
 function recherche_json(): void {

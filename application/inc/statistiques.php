@@ -66,11 +66,11 @@ function graphe_avancement(array $projets): void {
     $l = [];
     foreach ($projets as $p) {
         $av = (int) round($p['avancement']); $duree = max(1, (strtotime($p['date_fin_prevue']) - strtotime($p['date_debut'])) / 86400);
-        $tps = (int) round(min(100, max(0, -100 * ecart_jours($p['date_debut']) / $duree))); $ec = $av - $tps;
-        $l[] = [$p['titre'], "$av %", "$tps %"];
-        echo '<li data-bulle="' . e($p['titre'] . "\nAvancement : $av %\nTemps écoulé : $tps %") . '"><a href="' . e(url('projet', ['id' => $p['id_projet']])) . '">' . e($p['titre']) . '</a><span class="ecart ' . ($ec < -5 ? 'retard' : '') . '">' . ($ec < -5 ? -$ec . ' points de retard' : ($ec > 5 ? "$ec points d'avance" : 'Dans les temps')) . '</span><div class="piste"><i class="b-fini" style="width:' . $av . '%"></i><u style="left:' . $tps . '%"></u></div></li>';
+        $tps = (int) round(min(100, max(0, -100 * ecart_jours($p['date_debut']) / $duree))); $v = prevision($p);
+        $l[] = [$p['titre'], "$av %", "$tps %", $v['fin'] ? date_fr($v['fin']) : ''];
+        echo '<li data-bulle="' . e($p['titre'] . "\nAvancement : $av %\nTemps écoulé : $tps %" . ($v['fin'] ? "\nFin estimée : " . date_fr($v['fin']) : '')) . '"><a href="' . e(url('projet', ['id' => $p['id_projet']])) . '">' . e($p['titre']) . '</a><span class="ecart ' . CLASSES_PREVISION[$v['niveau']] . '">' . $v['texte'] . '</span><div class="piste"><i class="b-fini" style="width:' . $av . '%"></i><u style="left:' . $tps . '%"></u></div></li>';
     }
-    echo '</ul>'; donnees(['Projet', 'Avancement', 'Temps écoulé'], $l);
+    echo '</ul>'; donnees(['Projet', 'Avancement', 'Temps écoulé', 'Fin estimée'], $l);
 }
 function graphe_charge(string $f, array $a): void {
     $l = lignes("SELECT CONCAT(u.prenom,' ',u.nom) nom, SUM(t.date_fin_prevue>=CURDATE()) ok, SUM(t.date_fin_prevue<CURDATE()) retard FROM assigner x JOIN tache t ON t.id_tache=x.id_tache JOIN projet p ON p.id_projet=t.id_projet JOIN utilisateur u ON u.id_utilisateur=x.id_utilisateur WHERE $f AND t.statut<>'Terminé' GROUP BY u.id_utilisateur, u.prenom, u.nom ORDER BY COUNT(*) DESC, u.nom LIMIT 10", $a);

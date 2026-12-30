@@ -1,5 +1,5 @@
 <?php
-// Rapport d'un projet en PDF, écrit avec la bibliothèque FPDF (bibliotheque/fpdf, licence libre).
+// Rapports en PDF (un projet, ou tous les projets visibles), écrits avec la bibliothèque FPDF (bibliotheque/fpdf, licence libre).
 require_once __DIR__ . '/../bibliotheque/fpdf/fpdf.php';
 
 class RapportPdf extends FPDF {
@@ -49,16 +49,56 @@ class RapportPdf extends FPDF {
     }
 }
 
-function telecharger_rapport(int $id): void {
-    $p = projet_visible($id); $r = donnees_rapport($p); $t = ['RapportPdf', 't'];
+function nouveau_rapport(string $titre): RapportPdf {
     $f = new RapportPdf(); $f->AliasNbPages(); $f->SetMargins(16, 16, 16); $f->SetAutoPageBreak(true, 18);
-    $f->SetTitle($p['titre'], true); $f->SetCreator('DIT Projets'); $f->AddPage();
-    $f->SetFillColor(0, 68, 85); $f->Rect(0, 0, 210, 4, 'F');
-    $f->SetFont('Helvetica', '', 10); $f->encre([84, 103, 111]); $f->Cell(0, 6, $t('Rapport de projet, ' . $p['equipe']), 0, 1);
-    $f->SetFont('Helvetica', 'B', 20); $f->encre([0, 68, 85]); $f->MultiCell(0, 9, $t($p['titre']), 0, 'L');
-    if ($p['description']) { $f->Ln(1); $f->paragraphe($p['description']); }
+    $f->SetTitle($titre, true); $f->SetCreator('DIT Projets');
+    return $f;
+}
+
+function telecharger_rapport(int $id): void {
+    $p = projet_visible($id); $f = nouveau_rapport($p['titre']);
+    ecrire_projet($f, $p);
+    envoyer_fichier('Rapport ' . nom_fichier_sur($p['titre']) . '.pdf', $f->Output('S'));
+}
+
+// Tous les projets visibles par la personne : une synthèse, puis le détail de chaque projet.
+function telecharger_rapports(string $statut): void {
+    $statut = in_array($statut, STATUTS_PROJET, true) ? $statut : '';
+    $l = projets_rapport($statut);
+    if (!$l) throw new ErreurMetier('Aucun projet à mettre dans le rapport.');
+    $f = nouveau_rapport('Rapport des projets');
+    titre_rapport($f, (est_admin() ? 'Tous les projets' : 'Projets de ' . moi()['prenom'] . ' ' . moi()['nom']) . ($statut ? ', statut « ' . $statut . ' »' : ''), 'Rapport des projets');
+    $s = function (string $c) use ($l) { return (int) array_sum(array_column($l, $c)); };
+    $f->paragraphe(pluriel(count($l), 'projet') . ', ' . pluriel($s('nb'), 'tâche') . ' dont ' . pluriel($s('finies'), 'terminée') . ', ' . $s('retard') . ' en retard et ' . pluriel($s('bloquees'), 'bloquée') . '. Budget total : ' . montant(array_sum(array_column($l, 'budget'))) . '.');
     $f->Ln(4);
-    foreach (['Statut' => $p['statut'], 'Priorité' => $p['priorite'], 'Période' => date_fr($p['date_debut']) . ' au ' . date_fr($p['date_fin_prevue']), 'Budget' => montant($p['budget']), 'Chefs de projet' => $r['chefs'] ?: 'Aucun', 'Membres' => $r['membres'] ?: 'Aucun'] as $nom => $v) {
+    $f->tableau(['Projet', 'Statut', 'Échéance', 'Prévision', 'Avancé', 'Terminées', 'Budget'], [39, 27, 24, 34, 14, 19, 21], array_map(function ($p) { return [$p['titre'], $p['statut'], date_fr($p['date_fin_prevue']), prevision($p)['niveau'] ? prevision($p)['texte'] : '', round($p['avancement']) . ' %', $p['finies'] . ' sur ' . $p['nb'], nombre($p['budget'])]; }, $l));
+    foreach ($l as $p) ecrire_projet($f, $p);
+    envoyer_fichier('Rapport des projets' . ($statut ? ' ' . mb_strtolower($statut) : '') . ' ' . date('Y-m-d') . '.pdf', $f->Output('S'));
+}
+
+function titre_rapport(RapportPdf $f, string $sur, string $titre): void {
+    $f->AddPage(); $f->SetFillColor(0, 68, 85); $f->Rect(0, 0, 210, 4, 'F');
+    $f->SetFont('Helvetica', '', 10); $f->encre([84, 103, 111]); $f->MultiCell(0, 6, RapportPdf::t($sur), 0, 'L');
+    $f->SetFont('Helvetica', 'B', 20); $f->encre([0, 68, 85]); $f->MultiCell(0, 9, RapportPdf::t($titre), 0, 'L');
+    $f->Ln(3);
+}
+
+function telecharger_membres(int $projet): void {
+    $p = $projet ? projet_visible($projet) : null; $l = bilan_membres($p ? [$projet] : []);
+    if (!$l) throw new ErreurMetier('Aucune personne à mettre dans le bilan.');
+    $f = nouveau_rapport('Bilan par membre');
+    titre_rapport($f, $p ? 'Projet ' . $p['titre'] : (est_admin() ? 'Tous les projets' : 'Projets de ' . moi()['prenom'] . ' ' . moi()['nom']), 'Bilan par membre');
+    $f->tableau(['Personne', 'Rôle', 'Projets', 'Tâches', 'Terminées', 'En cours', 'Bloquées', 'À faire', 'En retard'], [38, 27, 15, 14, 19, 16, 17, 14, 18], array_map(function ($m) { return array_map('strval', [$m['nom'], $m['role'], $m['projets'], $m['total'], $m['finies'], $m['cours'], $m['bloquees'], $m['afaire'], $m['retard']]); }, $l));
+    $f->Ln(4); $f->paragraphe('Une tâche assignée à plusieurs personnes compte pour chacune.');
+    envoyer_fichier('Bilan par membre' . ($p ? ' ' . nom_fichier_sur($p['titre']) : '') . ' ' . date('Y-m-d') . '.pdf', $f->Output('S'));
+}
+
+function ecrire_projet(RapportPdf $f, array $p): void {
+    $r = donnees_rapport($p); $t = ['RapportPdf', 't']; $v = prevision($p);
+    titre_rapport($f, 'Rapport de projet, ' . $p['equipe'], $p['titre']);
+    if ($p['description']) $f->paragraphe($p['description']);
+    $f->Ln(4);
+    foreach (['Statut' => $p['statut'], 'Priorité' => $p['priorite'], 'Période' => date_fr($p['date_debut']) . ' au ' . date_fr($p['date_fin_prevue']), 'Budget' => montant($p['budget']), 'Chefs de projet' => $r['chefs'] ?: 'Aucun', 'Membres' => $r['membres'] ?: 'Aucun'] + ($v['niveau'] ? ['Prévision' => $v['texte'] . ($v['fin'] ? ', fin estimée le ' . date_fr($v['fin']) : '')] : []) as $nom => $v) {
         $f->SetFont('Helvetica', '', 10); $f->encre([84, 103, 111]); $f->Cell(36, 6, $t($nom)); $f->encre(); $f->MultiCell(0, 6, $t($v), 0, 'L');
     }
     $f->intertitre('Avancement : ' . round($p['avancement']) . ' %');
@@ -73,5 +113,4 @@ function telecharger_rapport(int $id): void {
         $f->intertitre('Documents');
         $f->tableau(['Fichier', 'Déposé par', 'Date', 'Taille'], [76, 50, 32, 20], array_map(function ($d) { return [$d['nom_fichier'], $d['auteur'] ?? 'Compte supprimé', date_fr($d['date_upload']), taille((int) $d['taille_ko'])]; }, $r['docs']));
     }
-    envoyer_fichier('Rapport ' . preg_replace('/[\\\\\/:*?"<>|\x00-\x1f]+/', ' ', $p['titre']) . '.pdf', $f->Output('S'));
 }

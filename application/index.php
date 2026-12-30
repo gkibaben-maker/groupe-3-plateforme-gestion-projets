@@ -4,15 +4,15 @@ ini_set('display_errors', '0');
 session_name('groupe3_gestion_projets');
 session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax']);
 session_start();
-foreach (['icones', 'fonctions', 'installation', 'actions', 'pages', 'statistiques', 'rapport_pdf'] as $f) require __DIR__ . "/inc/$f.php";
+foreach (['icones', 'fonctions', 'installation', 'actions', 'pages', 'statistiques', 'rapports', 'rapport_pdf', 'export_excel'] as $f) require __DIR__ . "/inc/$f.php";
 header('X-Frame-Options: DENY');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: same-origin');
 header('Cache-Control: no-store');
 
 $menu = ['accueil' => ['Accueil', 'layout-dashboard'], 'taches' => ['Mes tâches', 'list-checks'], 'projets' => ['Projets', 'folder-kanban'], 'planning' => ['Planning', 'chart-no-axes-gantt'],
-         'statistiques' => ['Statistiques', 'chart-column'], 'documents' => ['Documents', 'folder-open'], 'equipes' => ['Équipes', 'users'], 'utilisateurs' => ['Utilisateurs', 'user-cog']];
-$autres = ['projet' => 'projets', 'projet_form' => 'projets', 'tache' => 'projets', 'tache_form' => 'projets', 'avancer' => 'projets', 'equipe_form' => 'equipes', 'equipe' => 'equipes', 'rapport' => 'projets', 'utilisateur_form' => 'utilisateurs', 'profil' => '', 'notifications' => '', 'document_form' => 'documents'];
+         'statistiques' => ['Statistiques', 'chart-column'], 'rapports' => ['Rapports', 'file-chart-column'], 'documents' => ['Documents', 'folder-open'], 'equipes' => ['Équipes', 'users'], 'utilisateurs' => ['Utilisateurs', 'user-cog']];
+$autres = ['projet' => 'projets', 'projet_form' => 'projets', 'tache' => 'projets', 'tache_form' => 'projets', 'avancer' => 'projets', 'equipe_form' => 'equipes', 'equipe' => 'equipes', 'rapport' => 'rapports', 'utilisateur_form' => 'utilisateurs', 'profil' => '', 'notifications' => '', 'document_form' => 'documents'];
 $page   = is_string($_GET['page'] ?? null) ? $_GET['page'] : 'accueil';
 $erreur = null; $champs = []; $moi = null; $titre = 'Gestion des projets';
 $etat   = preparer_base();
@@ -29,6 +29,9 @@ try {
             if ($action !== '') traiter_action($action);
             if ($page === 'telecharger') telecharger((int) ($_GET['id'] ?? 0));
             if ($page === 'rapport_pdf') telecharger_rapport((int) ($_GET['id'] ?? 0));
+            if ($page === 'rapports_pdf') telecharger_rapports(texte_url('statut'));
+            if ($page === 'membres_pdf') telecharger_membres((int) ($_GET['projet'] ?? 0));
+            if ($page === 'rapports_excel') telecharger_excel((int) ($_GET['projet'] ?? 0), texte_url('statut'));
             if ($page === 'recherche') recherche_json();
         } elseif ($action === 'connexion') {
             $u = ligne('SELECT * FROM utilisateur WHERE email=?', [mb_strtolower(trim((string) ($_POST['email'] ?? '')))]);

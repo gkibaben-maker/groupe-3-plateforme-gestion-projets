@@ -16,6 +16,11 @@ On peut aussi importer les scripts à la main dans phpMyAdmin, dans cet ordre : 
 ## Documents
 Un fichier s'ajoute depuis le bouton **Créer**, la page **Documents**, un projet ou une tâche (10 Mo au plus). Le bouton **Télécharger** l'enregistre. Un clic sur le nom ouvre les PDF et les images dans un nouvel onglet.
 
+## Rapports et prévision des retards
+La page **Rapports** se filtre par projet et par statut, et se télécharge en PDF ou en Excel. L'onglet **Membres** donne les tâches de chaque personne. Chacun n'y voit que ses projets, l'administrateur les voit tous.
+
+La fin estimée d'un projet actif prolonge le rythme actuel : jours écoulés divisés par l'avancement. L'accueil signale les projets dont l'échéance est passée ou dont le retard estimé dépasse 14 jours.
+
 ## Comptes d'essai (mot de passe commun : `Projet2026`)
 | Rôle | Email |
 |---|---|
@@ -32,7 +37,9 @@ La connexion à MySQL se règle dans `config.php`. Avant une vraie mise en servi
 | `inc/actions.php` | Traitement des formulaires, droits et vérification des saisies |
 | `inc/pages.php` | Affichage des pages |
 | `inc/statistiques.php` | Page Statistiques et graphiques |
-| `inc/rapport_pdf.php` | Rapport d'un projet en PDF, avec la bibliothèque FPDF (`bibliotheque/fpdf`, licence libre) |
+| `inc/rapports.php` | Page Rapports, bilan par membre et prévision des retards |
+| `inc/export_excel.php` | Export Excel (.xlsx), sans bibliothèque |
+| `inc/rapport_pdf.php` | Rapports en PDF, avec la bibliothèque FPDF (`bibliotheque/fpdf`, licence libre) |
 | `inc/fonctions.php` | Accès à la base et composants communs |
 | `inc/icones.php` | Icônes Lucide (licence ISC) |
 | `inc/installation.php` | Création et mise à niveau automatiques de la base |
