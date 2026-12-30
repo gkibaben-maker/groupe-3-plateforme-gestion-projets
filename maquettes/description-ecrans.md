@@ -70,7 +70,7 @@ Tâches et projets placés à leur date de fin, mois par mois.
 ![Calendrier](captures/13-calendrier.png)
 
 ## Écran 14 - Documents
-Tous les documents des projets de la personne, avec filtre par type et par texte.
+Tous les documents des projets de la personne, avec filtre par type et par texte. Bouton Ajouter un document, téléchargement de chaque fichier et ouverture des PDF et des images.
 
 ![Documents](captures/14-documents.png)
 
@@ -80,7 +80,7 @@ Membres, projets, ajout et retrait d'un membre.
 ![Détail d'une équipe](captures/15-equipe.png)
 
 ## Écran 16 - Rapport d'un projet
-Synthèse à imprimer ou à enregistrer en PDF : avancement, points d'attention, tâches et documents.
+Synthèse à l'écran, à imprimer ou à télécharger en PDF : avancement, points d'attention, tâches et documents.
 
 ![Rapport d'un projet](captures/16-rapport.png)
 
