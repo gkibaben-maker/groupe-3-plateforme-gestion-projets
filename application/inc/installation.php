@@ -50,13 +50,28 @@ function mettre_a_niveau(): void {
         preg_match_all('/CONSTRAINT (ck_\w+)\s+(CHECK \(.*?\))(?=,?\s*(?:\n\s*CONSTRAINT|\n\s*$|$))/s', $corps, $regles, PREG_SET_ORDER);
         foreach ($regles as [, $nom, $regle]) try { $pdo->exec("ALTER TABLE $table ADD CONSTRAINT $nom $regle"); } catch (PDOException $x) { error_log("$nom : " . $x->getMessage()); }
     }
-    // Version 2 : dans les données d'essai, Joseph devient administrateur à la place d'Awa. Fait une seule fois.
-    if (config()['demo'] && $pdo->query("SELECT COUNT(*) FROM utilisateur WHERE actif = 1 AND ((email = 'awa.diop@example.org' AND role = 'Admin') OR (email = 'joseph@exemple.com' AND role = 'Chef de projet'))")->fetchColumn() == 2) {
-        $pdo->exec("UPDATE utilisateur SET role = 'Admin' WHERE email = 'joseph@exemple.com'");
-        $pdo->exec("UPDATE utilisateur SET role = 'Chef de projet' WHERE email = 'awa.diop@example.org'");
-    }
+    if (config()['demo']) roles_du_groupe($pdo);
     executer_script($pdo, 'triggers.sql');
     $pdo->exec("ALTER TABLE utilisateur COMMENT = '" . VERSION_BASE . "'"); // en dernier : une mise à niveau interrompue recommence
+}
+
+// Version 2, une seule fois : dans les données d'essai, Joseph est administrateur, William chef de projet et Gloria membre.
+function roles_du_groupe(PDO $pdo): void {
+    $id = $pdo->query("SELECT email, id_utilisateur FROM utilisateur WHERE actif = 1 AND email IN ('joseph@exemple.com','william@exemple.com','gloria@exemple.com')")->fetchAll(PDO::FETCH_KEY_PAIR);
+    if (count($id) < 3) return;
+    [$joseph, $william, $gloria] = [(int) $id['joseph@exemple.com'], (int) $id['william@exemple.com'], (int) $id['gloria@exemple.com']];
+    $pdo->beginTransaction();
+    $pdo->exec("UPDATE utilisateur SET role = 'Admin' WHERE id_utilisateur = $joseph");
+    $pdo->exec("UPDATE utilisateur SET role = 'Chef de projet' WHERE id_utilisateur = $william OR (email = 'awa.diop@example.org' AND role = 'Admin')");
+    // Les projets menés par Gloria passent à William s'il est dans l'équipe, sinon à Joseph : aucun projet ne reste sans chef.
+    $pdo->exec("INSERT INTO participer (id_projet, id_utilisateur, role_dans_projet)
+        SELECT p.id_projet, IF(EXISTS (SELECT 1 FROM appartenir ap WHERE ap.id_equipe = p.id_equipe AND ap.id_utilisateur = $william), $william, $joseph), 'Chef'
+        FROM projet p JOIN participer g ON g.id_projet = p.id_projet AND g.id_utilisateur = $gloria AND g.role_dans_projet = 'Chef'
+        ON DUPLICATE KEY UPDATE role_dans_projet = 'Chef'");
+    $pdo->exec("UPDATE participer SET role_dans_projet = 'Membre' WHERE id_utilisateur = $gloria");
+    $pdo->exec("UPDATE equipe SET id_createur = $william WHERE nom = 'Groupe 3' AND id_createur = $gloria");
+    $pdo->exec("UPDATE utilisateur SET role = 'Membre' WHERE id_utilisateur = $gloria");
+    $pdo->commit();
 }
 
 function reinitialiser_base(): void {

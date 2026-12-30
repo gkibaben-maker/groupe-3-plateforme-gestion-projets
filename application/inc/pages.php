@@ -17,7 +17,7 @@ foreach ([[4, 30, 'fini', 0], [22, 34, 'fini', 1], [38, 26, 'cours', 0], [30, 44
 <?= champ('mot_de_passe', 'Mot de passe', '<div class="avec-bouton"><input id="f-mot_de_passe" type="password" name="mot_de_passe" required autocomplete="current-password"><button type="button" class="btn-icone" data-voir aria-label="Afficher le mot de passe">' . ic('eye') . '</button></div>') ?>
 <button class="btn principal large">Se connecter</button></form>
 <?php if (config()['demo']): ?><div class="demo"><p>Comptes de démonstration</p><?php
-foreach ([['joseph@exemple.com', 'Admin', 'Joseph MUSENGA'], ['gloria@exemple.com', 'Chef de projet', 'Gloria Kindi BATEIN'], ['william@exemple.com', 'Membre', 'William Ndala']] as $k => [$m, $r, $n])
+foreach ([['joseph@exemple.com', 'Admin', 'Joseph MUSENGA'], ['william@exemple.com', 'Chef de projet', 'William Ndala'], ['gloria@exemple.com', 'Membre', 'Gloria Kindi BATEIN']] as $k => [$m, $r, $n])
     echo '<button type="button" data-demo="' . e($m) . '">' . avatar($n, $k + 3) . '<span><b>' . e($n) . '</b>' . e($r) . '</span></button>'; ?></div><?php endif ?>
 </main></div><?php }
 

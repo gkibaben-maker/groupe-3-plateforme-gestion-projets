@@ -112,12 +112,12 @@ INSERT INTO notification (message, type, statut, date_heure, id_utilisateur) VAL
 
 -- Données du groupe : l'équipe « Groupe 3 », ses projets et ses tâches
 INSERT INTO utilisateur (id_utilisateur, nom, prenom, email, telephone, role, date_inscription) VALUES
-(9,  'Kindi BATEIN', 'Gloria', 'gloria@exemple.com',  NULL, 'Chef de projet', NOW() - INTERVAL 75 DAY),
-(10, 'Ndala',  'William',       'william@exemple.com', NULL, 'Membre',         NOW() - INTERVAL 75 DAY),
+(9,  'Kindi BATEIN', 'Gloria', 'gloria@exemple.com',  NULL, 'Membre',         NOW() - INTERVAL 75 DAY),
+(10, 'Ndala',  'William',       'william@exemple.com', NULL, 'Chef de projet', NOW() - INTERVAL 75 DAY),
 (11, 'MUSENGA', 'Joseph',       'joseph@exemple.com',  NULL, 'Admin', NOW() - INTERVAL 75 DAY);
 
 INSERT INTO equipe (id_equipe, nom, description, date_creation, id_createur) VALUES
-(4, 'Groupe 3', 'Équipe du projet', NOW() - INTERVAL 74 DAY, 9);
+(4, 'Groupe 3', 'Équipe du projet', NOW() - INTERVAL 74 DAY, 10);
 
 INSERT INTO appartenir (id_equipe, id_utilisateur, date_adhesion) VALUES
 (4, 9, NOW() - INTERVAL 74 DAY), (4, 10, NOW() - INTERVAL 74 DAY), (4, 11, NOW() - INTERVAL 74 DAY);
@@ -128,9 +128,9 @@ INSERT INTO projet (id_projet, titre, description, budget, date_debut, date_fin_
 (8, 'Refonte intranet',    'Nouvel intranet',   2000000, CURDATE() - INTERVAL 70 DAY, CURDATE() - INTERVAL 10 DAY, 'Terminé',  'Basse',   4);
 
 INSERT INTO participer (id_projet, id_utilisateur, role_dans_projet, date_affectation) VALUES
-(6, 9, 'Chef',   NOW() - INTERVAL 40 DAY), (6, 10, 'Membre', NOW() - INTERVAL 40 DAY), (6, 11, 'Membre', NOW() - INTERVAL 40 DAY),
+(6, 10, 'Chef',  NOW() - INTERVAL 40 DAY), (6, 9, 'Membre',  NOW() - INTERVAL 40 DAY), (6, 11, 'Membre', NOW() - INTERVAL 40 DAY),
 (7, 11, 'Chef',  NOW() - INTERVAL 25 DAY), (7, 9, 'Membre',  NOW() - INTERVAL 25 DAY), (7, 10, 'Membre', NOW() - INTERVAL 25 DAY),
-(8, 9, 'Chef',   NOW() - INTERVAL 70 DAY);
+(8, 10, 'Chef',  NOW() - INTERVAL 70 DAY);
 
 INSERT INTO tache (id_tache, titre, description, date_debut_prevue, date_fin_prevue, avancement, statut, priorite, id_projet) VALUES
 (15, 'Créer la page de connexion', 'Formulaire email',  CURDATE() - INTERVAL 20 DAY, CURDATE() + INTERVAL 10 DAY, 60,  'En cours', 'Haute',   6),
@@ -165,7 +165,7 @@ INSERT INTO tache (id_tache, titre, description, date_debut_prevue, date_fin_pre
 (24, 'Migration des contenus',       NULL,                                        CURDATE() - INTERVAL 47 DAY, CURDATE() - INTERVAL 10 DAY, 100, 'Terminé', 'Haute',   8);
 
 INSERT INTO participer (id_projet, id_utilisateur, role_dans_projet, date_affectation) VALUES
-(8, 10, 'Membre', NOW() - INTERVAL 69 DAY);
+(8, 9, 'Membre', NOW() - INTERVAL 70 DAY);
 
 INSERT INTO assigner (id_tache, id_utilisateur, date_assignation) VALUES
 (19, 11, NOW() - INTERVAL 25 DAY), (20, 11, NOW() - INTERVAL 11 DAY), (20, 10, NOW() - INTERVAL 10 DAY),

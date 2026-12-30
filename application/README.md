@@ -20,8 +20,8 @@ Un fichier s'ajoute depuis le bouton **Créer**, la page **Documents**, un proje
 | Rôle | Email |
 |---|---|
 | Admin | joseph@exemple.com |
-| Chef de projet | gloria@exemple.com, awa.diop@example.org, moussa.ndiaye@example.org |
-| Membre | william@exemple.com, mariama.ba@example.org |
+| Chef de projet | william@exemple.com, awa.diop@example.org, moussa.ndiaye@example.org |
+| Membre | gloria@exemple.com, mariama.ba@example.org |
 
 La connexion à MySQL se règle dans `config.php`. Avant une vraie mise en service, passer `demo` à `false` et changer les mots de passe.
 
