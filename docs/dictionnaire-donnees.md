@@ -1,44 +1,125 @@
 # Dictionnaire des données
 
-| Entité | Attribut | Type | Description |
-|---|---|---|---|
-| Utilisateur | id_utilisateur | Entier | Identifiant unique |
-| Utilisateur | nom | Texte | Nom de l'utilisateur |
-| Utilisateur | prenom | Texte | Prénom |
-| Utilisateur | email | Texte | Adresse e-mail, unique |
-| Utilisateur | mot_de_passe | Texte | Mot de passe chiffré |
-| Utilisateur | role | Texte | Admin, chef de projet, membre, client |
-| Utilisateur | date_inscription | Date | Date de création du compte |
-| Equipe | id_equipe | Entier | Identifiant unique |
-| Equipe | nom_equipe | Texte | Nom de l'équipe |
-| Equipe | description | Texte | Description de l'équipe |
-| Projet | id_projet | Entier | Identifiant unique |
-| Projet | titre | Texte | Titre du projet |
-| Projet | description | Texte | Description du projet |
-| Projet | date_debut | Date | Date de début prévue |
-| Projet | date_fin_prevue | Date | Date de fin prévue |
-| Projet | date_fin_reelle | Date | Date de fin réelle |
-| Projet | statut | Texte | En cours, terminé, en pause, annulé |
-| Projet | budget | Décimal | Budget alloué |
-| Activite | id_activite | Entier | Identifiant unique |
-| Activite | titre | Texte | Titre de l'activité |
-| Activite | description | Texte | Description |
-| Activite | date_debut | Date | Début de l'activité |
-| Activite | date_fin | Date | Fin de l'activité |
-| Tache | id_tache | Entier | Identifiant unique |
-| Tache | titre | Texte | Titre de la tâche |
-| Tache | description | Texte | Description détaillée |
-| Tache | priorite | Texte | Basse, moyenne, haute, urgente |
-| Tache | statut | Texte | À faire, en cours, en revue, terminée |
-| Tache | date_creation | Date | Date de création |
-| Tache | date_echeance | Date | Date limite |
-| Tache | progression | Entier | Avancement de 0 à 100 % |
-| Commentaire | id_commentaire | Entier | Identifiant unique |
-| Commentaire | contenu | Texte | Texte du commentaire |
-| Commentaire | date_commentaire | DateHeure | Date et heure d'envoi |
-| Document | id_document | Entier | Identifiant unique |
-| Document | nom_fichier | Texte | Nom du fichier |
-| Document | type_fichier | Texte | PDF, image, Word... |
-| Document | chemin | Texte | Lien / chemin de stockage |
-| Document | taille | Entier | Taille en Ko |
-| Document | date_depot | DateHeure | Date de dépôt |
+PK : clé primaire. FK : clé étrangère. Les tables correspondent à [sql/mpd.sql](../sql/mpd.sql).
+
+## UTILISATEUR
+Personne qui a un compte sur la plateforme.
+
+| Attribut | Type | Clé et contraintes | Domaine | Description |
+|---|---|---|---|---|
+| id_utilisateur | INT UNSIGNED | PK, auto-incrément | Entier > 0 | Identifiant unique |
+| nom | VARCHAR(80) | NOT NULL | Texte | Nom |
+| prenom | VARCHAR(80) | NOT NULL | Texte | Prénom |
+| email | VARCHAR(150) | NOT NULL, UNIQUE, CHECK | nom@domaine.ext | Adresse e-mail, sert à la connexion |
+| telephone | VARCHAR(20) | NULL | Texte | Numéro de téléphone |
+| mot_de_passe | VARCHAR(255) | NULL | Empreinte bcrypt | Mot de passe haché |
+| actif | TINYINT(1) | NOT NULL, défaut 1 | 0, 1 | 0 = compte désactivé, historique conservé |
+| role | ENUM | NOT NULL, défaut Membre | Admin, Chef de projet, Membre | Rôle sur la plateforme |
+| date_inscription | DATETIME | NOT NULL, défaut maintenant | Date et heure | Date de création du compte |
+
+## EQUIPE
+Groupe d'utilisateurs qui gère un ou plusieurs projets.
+
+| Attribut | Type | Clé et contraintes | Domaine | Description |
+|---|---|---|---|---|
+| id_equipe | INT UNSIGNED | PK, auto-incrément | Entier > 0 | Identifiant unique |
+| nom | VARCHAR(100) | NOT NULL, UNIQUE | Texte | Nom de l'équipe |
+| description | TEXT | NULL | Texte | Description de l'équipe |
+| date_creation | DATETIME | NOT NULL, défaut maintenant | Date et heure | Date de création |
+| id_createur | INT UNSIGNED | FK, NOT NULL | UTILISATEUR | Utilisateur qui a créé l'équipe |
+
+## APPARTENIR
+Appartenance d'un utilisateur à une équipe.
+
+| Attribut | Type | Clé et contraintes | Domaine | Description |
+|---|---|---|---|---|
+| id_equipe | INT UNSIGNED | PK, FK | EQUIPE | Équipe |
+| id_utilisateur | INT UNSIGNED | PK, FK | UTILISATEUR | Membre |
+| date_adhesion | DATETIME | NOT NULL, défaut maintenant | Date et heure | Date d'arrivée dans l'équipe |
+
+## PROJET
+Projet géré par une seule équipe.
+
+| Attribut | Type | Clé et contraintes | Domaine | Description |
+|---|---|---|---|---|
+| id_projet | INT UNSIGNED | PK, auto-incrément | Entier > 0 | Identifiant unique |
+| titre | VARCHAR(150) | NOT NULL | Texte | Titre du projet |
+| description | TEXT | NULL | Texte | Objectifs du projet |
+| budget | DECIMAL(15,2) | NOT NULL, défaut 0, CHECK | >= 0 | Budget alloué en FCFA |
+| date_debut | DATE | NOT NULL | Date | Date de début |
+| date_fin_prevue | DATE | NOT NULL, CHECK | >= date_debut | Date de fin prévue |
+| statut | ENUM | NOT NULL, défaut En planification | En planification, En cours, En pause, Terminé | État du projet |
+| priorite | ENUM | NOT NULL, défaut Moyenne | Haute, Moyenne, Basse | Priorité du projet |
+| id_equipe | INT UNSIGNED | FK, NOT NULL | EQUIPE | Équipe qui gère le projet |
+
+## PARTICIPER
+Participation d'un utilisateur à un projet.
+
+| Attribut | Type | Clé et contraintes | Domaine | Description |
+|---|---|---|---|---|
+| id_projet | INT UNSIGNED | PK, FK | PROJET | Projet |
+| id_utilisateur | INT UNSIGNED | PK, FK | UTILISATEUR | Participant |
+| role_dans_projet | ENUM | NOT NULL, défaut Membre | Chef, Membre | Rôle dans ce projet |
+| date_affectation | DATETIME | NOT NULL, défaut maintenant | Date et heure | Date d'arrivée dans le projet |
+
+## TACHE
+Travail à réaliser dans un projet.
+
+| Attribut | Type | Clé et contraintes | Domaine | Description |
+|---|---|---|---|---|
+| id_tache | INT UNSIGNED | PK, auto-incrément | Entier > 0 | Identifiant unique |
+| titre | VARCHAR(150) | NOT NULL | Texte | Titre de la tâche |
+| description | TEXT | NULL | Texte | Description détaillée |
+| date_debut_prevue | DATE | NOT NULL | Date | Date de début prévue |
+| date_fin_prevue | DATE | NOT NULL, CHECK | >= date_debut_prevue | Date limite |
+| avancement | TINYINT UNSIGNED | NOT NULL, défaut 0, CHECK | 0 à 100, 100 si Terminé | Pourcentage d'avancement |
+| statut | ENUM | NOT NULL, défaut À faire | À faire, En cours, Terminé, Bloqué | État de la tâche |
+| priorite | ENUM | NOT NULL, défaut Moyenne | Haute, Moyenne, Basse | Priorité de la tâche |
+| id_projet | INT UNSIGNED | FK, NOT NULL | PROJET | Projet auquel appartient la tâche |
+
+## ASSIGNER
+Assignation d'une tâche à un utilisateur. Aucune ligne : la tâche est dans le backlog.
+
+| Attribut | Type | Clé et contraintes | Domaine | Description |
+|---|---|---|---|---|
+| id_tache | INT UNSIGNED | PK, FK | TACHE | Tâche |
+| id_utilisateur | INT UNSIGNED | PK, FK | UTILISATEUR | Personne assignée |
+| date_assignation | DATETIME | NOT NULL, défaut maintenant | Date et heure | Date de l'assignation |
+
+## ACTIVITE
+Journal des actions et des commentaires sur une tâche.
+
+| Attribut | Type | Clé et contraintes | Domaine | Description |
+|---|---|---|---|---|
+| id_activite | INT UNSIGNED | PK, auto-incrément | Entier > 0 | Identifiant unique |
+| type | ENUM | NOT NULL, défaut Commentaire | Commentaire, Mise à jour du statut, Ajout de document, Réassignation, Autre | Type d'action |
+| contenu | TEXT | NOT NULL | Texte | Texte du commentaire ou de l'action |
+| date_heure | DATETIME | NOT NULL, défaut maintenant | Date et heure | Moment de l'action |
+| id_tache | INT UNSIGNED | FK, NOT NULL | TACHE | Tâche concernée |
+| id_utilisateur | INT UNSIGNED | FK, NULL | UTILISATEUR | Auteur, NULL si son compte est supprimé |
+
+## DOCUMENT
+Fichier joint à un projet ou à une tâche.
+
+| Attribut | Type | Clé et contraintes | Domaine | Description |
+|---|---|---|---|---|
+| id_document | INT UNSIGNED | PK, auto-incrément | Entier > 0 | Identifiant unique |
+| nom_fichier | VARCHAR(255) | NOT NULL | Texte | Nom du fichier |
+| type | VARCHAR(50) | NOT NULL | PDF, Word, Excel, Image... | Type du fichier |
+| taille_ko | INT UNSIGNED | NOT NULL | Entier >= 0 | Taille en Ko |
+| date_upload | DATETIME | NOT NULL, défaut maintenant | Date et heure | Date du dépôt |
+| id_utilisateur | INT UNSIGNED | FK, NULL | UTILISATEUR | Personne qui a déposé le fichier, NULL si son compte est supprimé |
+| id_projet | INT UNSIGNED | FK, NULL, trigger | PROJET | Projet lié, si id_tache est NULL |
+| id_tache | INT UNSIGNED | FK, NULL, trigger | TACHE | Tâche liée, si id_projet est NULL |
+
+## NOTIFICATION
+Message envoyé à un utilisateur après un événement.
+
+| Attribut | Type | Clé et contraintes | Domaine | Description |
+|---|---|---|---|---|
+| id_notification | INT UNSIGNED | PK, auto-incrément | Entier > 0 | Identifiant unique |
+| message | VARCHAR(255) | NOT NULL | Texte | Texte de la notification |
+| type | ENUM | NOT NULL | Nouvelle tâche, Changement de statut, Nouveau commentaire, Nouveau document | Type d'événement |
+| statut | ENUM | NOT NULL, défaut Non lu | Lu, Non lu | État de lecture |
+| date_heure | DATETIME | NOT NULL, défaut maintenant | Date et heure | Moment de l'envoi |
+| id_utilisateur | INT UNSIGNED | FK, NOT NULL | UTILISATEUR | Destinataire |

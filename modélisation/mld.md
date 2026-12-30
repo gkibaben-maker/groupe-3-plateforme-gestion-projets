@@ -1,30 +1,34 @@
 # Modèle Logique de Données (MLD)
 
-UTILISATEUR (id_utilisateur PK, nom, prenom, email UNIQUE, mot_de_passe, role, date_inscription)
+Clé primaire : PK. Clé étrangère : FK. Les attributs notés `?` sont facultatifs.
 
-EQUIPE (id_equipe PK, nom_equipe, description)
+UTILISATEUR (id_utilisateur PK, nom, prenom, email UNIQUE, telephone?, mot_de_passe?, actif, role, date_inscription)
 
-APPARTENIR (id_utilisateur FK, id_equipe FK)
-PK : id_utilisateur + id_equipe
+EQUIPE (id_equipe PK, nom UNIQUE, description?, date_creation, id_createur FK -> UTILISATEUR)
 
-PROJET (id_projet PK, titre, description, date_debut, date_fin_prevue, date_fin_reelle, statut, budget, id_chef_projet FK -> UTILISATEUR)
+APPARTENIR (id_equipe FK -> EQUIPE, id_utilisateur FK -> UTILISATEUR, date_adhesion)
+PK : id_equipe + id_utilisateur
 
-PARTICIPER (id_utilisateur FK, id_projet FK, role_dans_projet)
-PK : id_utilisateur + id_projet
+PROJET (id_projet PK, titre, description?, budget, date_debut, date_fin_prevue, statut, priorite, id_equipe FK -> EQUIPE)
 
-ACTIVITE (id_activite PK, titre, description, date_debut, date_fin, id_projet FK -> PROJET)
+PARTICIPER (id_projet FK -> PROJET, id_utilisateur FK -> UTILISATEUR, role_dans_projet, date_affectation)
+PK : id_projet + id_utilisateur
 
-TACHE (id_tache PK, titre, description, priorite, statut, date_creation, date_echeance, progression, id_activite FK -> ACTIVITE)
+TACHE (id_tache PK, titre, description?, date_debut_prevue, date_fin_prevue, avancement, statut, priorite, id_projet FK -> PROJET)
 
-ASSIGNER (id_utilisateur FK, id_tache FK, date_assignation)
-PK : id_utilisateur + id_tache
+ASSIGNER (id_tache FK -> TACHE, id_utilisateur FK -> UTILISATEUR, date_assignation)
+PK : id_tache + id_utilisateur
 
-COMMENTAIRE (id_commentaire PK, contenu, date_commentaire, id_utilisateur FK -> UTILISATEUR, id_tache FK -> TACHE, id_projet FK -> PROJET)
+ACTIVITE (id_activite PK, type, contenu, date_heure, id_tache FK -> TACHE, id_utilisateur? FK -> UTILISATEUR)
 
-DOCUMENT (id_document PK, nom_fichier, type_fichier, chemin, taille, date_depot, id_utilisateur FK -> UTILISATEUR, id_tache FK -> TACHE, id_projet FK -> PROJET)
+DOCUMENT (id_document PK, nom_fichier, type, taille_ko, date_upload, id_utilisateur? FK -> UTILISATEUR, id_projet? FK -> PROJET, id_tache? FK -> TACHE)
+
+NOTIFICATION (id_notification PK, message, type, statut, date_heure, id_utilisateur FK -> UTILISATEUR)
 
 ## Règles de passage MCD vers MLD
-- Chaque entité devient une table
-- L'identifiant devient la clé primaire (PK)
-- Une association 1-N devient une clé étrangère (FK) côté N
-- Une association N-N devient une table de jonction : APPARTENIR, PARTICIPER, ASSIGNER
+- Chaque entité devient une table et son identifiant devient la clé primaire (PK).
+- Une association 1-N devient une clé étrangère (FK) du côté où la cardinalité maximale est 1. Si la cardinalité minimale est 0, cette clé est facultative.
+- Une association N-N devient une table de jonction qui porte ses propriétés : APPARTENIR, PARTICIPER, ASSIGNER.
+
+## MPD
+Le modèle physique est dans [sql/mpd.sql](../sql/mpd.sql) : types SQL, contraintes CHECK, clés étrangères et index sur les colonnes de recherche. Les règles que CHECK ne peut pas exprimer sont dans [sql/triggers.sql](../sql/triggers.sql).
