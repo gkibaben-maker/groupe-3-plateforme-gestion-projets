@@ -4,7 +4,7 @@ ini_set('display_errors', '0');
 session_name('groupe3_gestion_projets');
 session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax']);
 session_start();
-foreach (['icones', 'fonctions', 'installation', 'actions', 'pages', 'statistiques'] as $f) require __DIR__ . "/inc/$f.php";
+foreach (['icones', 'fonctions', 'installation', 'actions', 'pages', 'statistiques', 'rapport_pdf'] as $f) require __DIR__ . "/inc/$f.php";
 header('X-Frame-Options: DENY');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: same-origin');
@@ -12,7 +12,7 @@ header('Cache-Control: no-store');
 
 $menu = ['accueil' => ['Accueil', 'layout-dashboard'], 'taches' => ['Mes tâches', 'list-checks'], 'projets' => ['Projets', 'folder-kanban'], 'planning' => ['Planning', 'chart-no-axes-gantt'],
          'statistiques' => ['Statistiques', 'chart-column'], 'documents' => ['Documents', 'folder-open'], 'equipes' => ['Équipes', 'users'], 'utilisateurs' => ['Utilisateurs', 'user-cog']];
-$autres = ['projet' => 'projets', 'projet_form' => 'projets', 'tache' => 'projets', 'tache_form' => 'projets', 'avancer' => 'projets', 'equipe_form' => 'equipes', 'equipe' => 'equipes', 'rapport' => 'projets', 'utilisateur_form' => 'utilisateurs', 'profil' => '', 'notifications' => ''];
+$autres = ['projet' => 'projets', 'projet_form' => 'projets', 'tache' => 'projets', 'tache_form' => 'projets', 'avancer' => 'projets', 'equipe_form' => 'equipes', 'equipe' => 'equipes', 'rapport' => 'projets', 'utilisateur_form' => 'utilisateurs', 'profil' => '', 'notifications' => '', 'document_form' => 'documents'];
 $page   = is_string($_GET['page'] ?? null) ? $_GET['page'] : 'accueil';
 $erreur = null; $champs = []; $moi = null; $titre = 'Gestion des projets';
 $etat   = preparer_base();
@@ -28,6 +28,7 @@ try {
             if ($action === 'deconnexion') { $_SESSION = []; session_regenerate_id(true); header('Location: index.php'); exit; }
             if ($action !== '') traiter_action($action);
             if ($page === 'telecharger') telecharger((int) ($_GET['id'] ?? 0));
+            if ($page === 'rapport_pdf') telecharger_rapport((int) ($_GET['id'] ?? 0));
             if ($page === 'recherche') recherche_json();
         } elseif ($action === 'connexion') {
             $u = ligne('SELECT * FROM utilisateur WHERE email=?', [mb_strtolower(trim((string) ($_POST['email'] ?? '')))]);
@@ -79,7 +80,7 @@ $v = function ($f) { return "assets/$f?v=" . filemtime(__DIR__ . "/assets/$f"); 
 <div><?php foreach ($menu as $k => [$n, $i]) if ($k !== 'utilisateurs' || est_admin()): ?><a href="<?= e(url($k)) ?>" data-menu="<?= $k ?>"<?= $k === $actif ? ' aria-current="page"' : '' ?>><?= ic($i) ?><span><?= e($n) ?></span></a><?php endif ?></div>
 <form method="post" data-natif><?= champ_jeton('deconnexion') ?><button><?= ic('log-out') ?><span>Se déconnecter</span></button></form></nav>
 <div id="cadre"><header id="barre"><button class="btn-icone" id="ouvrir-menu" aria-label="Ouvrir le menu"><?= ic('menu') ?></button><button id="ouvrir-recherche"><?= ic('search') ?><span>Rechercher un projet, une tâche, un document</span><kbd>Ctrl K</kbd></button>
-<?php if (peut_creer_projet()): ?><details class="creer"><summary class="btn principal"><?= ic('plus') ?><span>Créer</span></summary><div><?= lien_modale(url('tache_form'), ic('list-checks') . 'Une tâche', '') . lien_modale(url('projet_form'), ic('folder-kanban') . 'Un projet', '') . lien_modale(url('equipe_form'), ic('users') . 'Une équipe', '') ?></div></details><?php endif ?>
+<details class="creer"><summary class="btn principal"><?= ic('plus') ?><span>Créer</span></summary><div><?= (peut_creer_projet() ? lien_modale(url('tache_form'), ic('list-checks') . 'Une tâche', '') . lien_modale(url('projet_form'), ic('folder-kanban') . 'Un projet', '') : '') . lien_modale(url('document_form'), ic('upload') . 'Un document', '') . lien_modale(url('equipe_form'), ic('users') . 'Une équipe', '') ?></div></details>
 <button class="btn-icone" id="theme" aria-label="Changer de thème"><?= ic('moon', 'i-lune') . ic('sun', 'i-soleil') ?></button><a class="btn-icone" id="cloche" href="<?= e(url('notifications')) ?>" aria-label="Notifications"><?= ic('bell') ?><b id="non-lues"<?= $nonLues ? '' : ' hidden' ?>><?= $nonLues ?></b></a>
 <a id="moi" href="<?= e(url('profil')) ?>"><?= avatar($moi['prenom'] . ' ' . $moi['nom'], mon_id()) ?><span><b><?= e($moi['prenom'] . ' ' . $moi['nom']) ?></b><small><?= e($moi['role']) ?></small></span></a></header>
 <main id="vue" tabindex="-1" data-actif="<?= e($actif) ?>"><?= $contenu ?></main></div>

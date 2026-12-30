@@ -118,7 +118,7 @@ const filtrer = f => aller(new URL('index.php?' + new URLSearchParams([...new Fo
 
 // ---- Clics ----
 document.addEventListener('click', e => {
-    const creer = $('.creer[open]'); if (creer && !e.target.closest('.creer > summary')) creer.open = false;
+    $$('.creer[open]').forEach(c => { if (!c.contains(e.target) || !e.target.closest('summary')) c.open = false; });
     if (e.target.closest('[data-imprimer]')) { print(); return; }
     const ferme = e.target.closest('[data-fermer]'); if (ferme && tiroir?.open) { e.preventDefault(); fermerTiroir(); return; }
     const demo = e.target.closest('[data-demo]'); if (demo) { const f = $('#form-connexion'); f.elements.email.value = demo.dataset.demo; f.elements.mot_de_passe.value = 'Projet2026'; envoyer(f); return; }
@@ -199,6 +199,7 @@ function trier(r) {
 }
 
 function installer(r) {
+    $$('.btn-icone:not([title]), .btn:has(> .sr):not([title])', r).forEach(b => { b.title = b.getAttribute('aria-label') || $('.sr', b)?.textContent || ''; });
     $$('form', r).forEach(f => { if (f.method === 'post') f.noValidate = true; }); // le navigateur se tait : l'application affiche toutes les erreurs sous les champs
     $$('.gantt .g-rang u', r).slice(0, 1).forEach(j => { const d = j.closest('.defile'); d.scrollLeft = j.getBoundingClientRect().left - d.getBoundingClientRect().left - d.clientWidth * .7; });
     $$('.courbe', r).forEach(c => taille.observe(c));
@@ -209,7 +210,8 @@ function installer(r) {
     $$('form[data-auto] select', r).forEach(s => s.addEventListener('change', () => filtrer(s.form)));
     $$('[data-filtre]', r).forEach(i => i.addEventListener('input', () => trier(r)));
     $$('.puces [data-tri]', r).forEach(b => b.addEventListener('click', () => { $$('.puces [data-tri]', r).forEach(x => x.setAttribute('aria-pressed', x === b)); trier(r); }));
-    $$('.depot-fichier', r).forEach(f => { const l = $('label', f), i = $('input[type=file]', f); i.addEventListener('change', () => { if (!i.files.length) return; if (i.files[0].size > 10485760) { erreurs(f, { fichier: 'Le fichier dépasse 10 Mo.' }); i.value = ''; return; } envoyer(f).then(ok => { if (!ok) i.value = ''; }); }); for (const t of ['dragenter', 'dragover']) l.addEventListener(t, () => l.classList.add('survol')); for (const t of ['dragleave', 'drop']) l.addEventListener(t, () => l.classList.remove('survol')); });
+    // Dépôt direct : envoi dès le choix du fichier. Dans un formulaire à bouton, on affiche seulement le nom choisi.
+    $$('.zone-fichier', r).forEach(z => { const f = z.closest('form'), l = $('label', z), i = $('input[type=file]', z), nom = $('label > span', z), vide = nom.innerHTML; i.addEventListener('change', () => { nom.innerHTML = vide; l.classList.toggle('choisi', !!i.files.length); if (!i.files.length) return; if (i.files[0].size > 10485760) { erreurs(f, { fichier: 'Le fichier dépasse 10 Mo.' }); i.value = ''; l.classList.remove('choisi'); return; } if ($('.principal', f)) { const b = document.createElement('b'); b.textContent = i.files[0].name; nom.replaceChildren(b); return; } envoyer(f).then(ok => { if (!ok) { i.value = ''; l.classList.remove('choisi'); } }); }); for (const t of ['dragenter', 'dragover']) l.addEventListener(t, () => l.classList.add('survol')); for (const t of ['dragleave', 'drop']) l.addEventListener(t, () => l.classList.remove('survol')); });
 }
 if (vue) installer(vue);
 $$('#messages p').forEach(p => partir(p, p.className === 'erreur' ? 7000 : 4000));

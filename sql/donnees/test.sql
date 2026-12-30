@@ -95,12 +95,12 @@ INSERT INTO activite (type, contenu, date_heure, id_tache, id_utilisateur) VALUE
 ('Mise à jour du statut', 'Statut : En cours -> Bloqué',                 NOW() - INTERVAL 30 DAY, 14, 1);
 
 INSERT INTO document (nom_fichier, type, taille_ko, date_upload, id_utilisateur, id_projet, id_tache) VALUES
-('cahier_des_charges.pdf',  'PDF',   850,  NOW() - INTERVAL 115 DAY, 2, 1, NULL),
-('mcd_sante.pdf',           'PDF',   420,  NOW() - INTERVAL 70 DAY,  4, NULL, 2),
-('rapport_vaccination.docx','Word',  1300, NOW() - INTERVAL 21 DAY,  4, NULL, 7),
-('liste_ecoles.xlsx',       'Excel', 95,   NOW() - INTERVAL 62 DAY,  3, NULL, 8),
-('budget_bibliotheques.xlsx','Excel',130,  NOW() - INTERVAL 85 DAY,  3, 3, NULL),
-('carte_littoral.png',      'Image', 5400, NOW() - INTERVAL 96 DAY,  1, 5, NULL);
+('cahier_des_charges.pdf',  'PDF',   3,  NOW() - INTERVAL 115 DAY, 2, 1, NULL),
+('mcd_sante.pdf',           'PDF',   3,  NOW() - INTERVAL 70 DAY,  4, NULL, 2),
+('rapport_vaccination.docx','Word',  37, NOW() - INTERVAL 21 DAY,  4, NULL, 7),
+('liste_ecoles.xlsx',       'Excel', 6,   NOW() - INTERVAL 62 DAY,  3, NULL, 8),
+('budget_bibliotheques.xlsx','Excel',6,  NOW() - INTERVAL 85 DAY,  3, 3, NULL),
+('carte_littoral.png',      'Image', 30, NOW() - INTERVAL 96 DAY,  1, 5, NULL);
 
 INSERT INTO notification (message, type, statut, date_heure, id_utilisateur) VALUES
 ('Nouvelle tâche : Tests de sécurité',                 'Nouvelle tâche',       'Lu',     NOW() - INTERVAL 10 DAY, 6),
@@ -148,8 +148,8 @@ INSERT INTO activite (type, contenu, date_heure, id_tache, id_utilisateur) VALUE
 ('Commentaire',           'Je teste demain.',             NOW() - INTERVAL 3 DAY,  18, 11);
 
 INSERT INTO document (nom_fichier, type, taille_ko, date_upload, id_utilisateur, id_projet, id_tache) VALUES
-('cahier-des-charges.pdf', 'PDF',   2400, NOW() - INTERVAL 36 DAY, 9, 6, NULL),
-('budget.xlsx',            'Excel', 120,  NOW() - INTERVAL 34 DAY, 9, 6, NULL);
+('cahier-des-charges.pdf', 'PDF',   3, NOW() - INTERVAL 36 DAY, 9, 6, NULL),
+('budget.xlsx',            'Excel', 6,  NOW() - INTERVAL 34 DAY, 9, 6, NULL);
 
 INSERT INTO notification (message, type, statut, date_heure, id_utilisateur) VALUES
 ('Nouvelle tâche : Écrire les requêtes SQL', 'Nouvelle tâche', 'Non lu', NOW() - INTERVAL 6 DAY, 10),

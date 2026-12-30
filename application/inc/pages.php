@@ -97,7 +97,7 @@ function page_projets(): void {
         FROM projet p JOIN equipe e ON e.id_equipe=p.id_equipe LEFT JOIN (SELECT id_projet, COUNT(*) nb, SUM(statut='Terminé') finies, SUM(statut<>'Terminé' AND date_fin_prevue<CURDATE()) retard, AVG(avancement) av FROM tache GROUP BY id_projet) x ON x.id_projet=p.id_projet
         WHERE $f ORDER BY p.statut='Terminé', p.date_fin_prevue", $a);
     $q = $s ? ['statut' => $s] : [];
-    entete('Projets', pluriel(array_sum($n), 'projet'), peut_creer_projet() ? lien_modale(url('projet_form'), ic('plus') . 'Nouveau projet') : ''); ?>
+    entete('Projets', pluriel(array_sum($n), 'projet'), peut_creer_projet() ? lien_modale(url('projet_form'), ic('plus') . 'Nouveau projet', 'btn principal') : ''); ?>
 <div class="outils"><nav class="onglets" aria-label="Filtrer par statut"><a href="<?= e(url('projets')) ?>"<?= $s ? '' : ' aria-current="true"' ?>>Tous</a><?php foreach (STATUTS_PROJET as $x) if (!empty($n[$x])) echo '<a href="' . e(url('projets', ['statut' => $x])) . '"' . ($x === $s ? ' aria-current="true"' : '') . '>' . e($x) . ' <small>' . $n[$x] . '</small></a>'; ?></nav>
 <div class="outils-fin"><label class="cherche"><?= ic('search') ?><input type="search" placeholder="Filtrer par titre, équipe, priorité" aria-label="Filtrer les projets" data-filtre="#liste-projets"></label>
 <nav class="bascule" aria-label="Affichage"><a href="<?= e(url('projets', $q + ['aff' => 'cartes'])) ?>"<?= $liste ? '' : ' aria-current="true"' ?> title="Cartes"><?= ic('layout-grid') ?><span class="sr">Cartes</span></a><a href="<?= e(url('projets', $q + ['aff' => 'liste'])) ?>"<?= $liste ? ' aria-current="true"' : '' ?> title="Liste"><?= ic('list') ?><span class="sr">Liste</span></a></nav></div></div>
@@ -146,15 +146,19 @@ function page_projet(): void {
         FROM participer pa JOIN utilisateur u ON u.id_utilisateur=pa.id_utilisateur WHERE pa.id_projet=? ORDER BY pa.role_dans_projet, u.nom", [$id]);
     $finies = count(array_filter($taches, function ($t) { return $t['statut'] === 'Terminé'; }));
     $av = $taches ? array_sum(array_column($taches, 'avancement')) / count($taches) : 0;
-    $act = '';
+    $act = ''; $plus = ''; $ouvert = in_array($p['statut'], ['En cours', 'En pause'], true);
     if ($p['gestion']) {
         $noms = ['En cours' => $p['statut'] === 'En planification' ? ['circle-play', 'Démarrer'] : ['rotate-ccw', $p['statut'] === 'Terminé' ? 'Rouvrir' : 'Reprendre'], 'En pause' => ['circle-pause', 'Mettre en pause'], 'Terminé' => ['circle-check', 'Clôturer']];
-        if ($p['statut'] !== 'En planification') foreach (SUITE_PROJET[$p['statut']] as $n) $act .= bouton_action('projet_statut', ['id_projet' => $id, 'statut' => $n], ic($noms[$n][0]) . $noms[$n][1], 'btn', $n === 'Terminé' ? 'Clôturer ce projet ? Ses tâches ne pourront plus être modifiées.' : '');
-        $act .= lien_modale(url('projet_form', ['id' => $id]), ic('pencil') . 'Modifier');
+        if ($p['statut'] !== 'En planification') foreach (SUITE_PROJET[$p['statut']] as $n) {
+            $b = bouton_action('projet_statut', ['id_projet' => $id, 'statut' => $n], ic($noms[$n][0]) . $noms[$n][1], $n === 'En cours' ? 'btn' : '', $n === 'Terminé' ? 'Clôturer ce projet ? Ses tâches ne pourront plus être modifiées.' : '');
+            if ($n === 'En cours') $act .= $b; else $plus .= $b;
+        }
+        $plus = lien_modale(url('projet_form', ['id' => $id]), ic('pencil') . 'Modifier le projet', '') . $plus;
     }
-    $act .= '<a class="btn" href="' . e(url('rapport', ['id' => $id])) . '">' . ic('printer') . 'Rapport</a>';
+    $plus .= '<a href="' . e(url('rapport', ['id' => $id])) . '">' . ic('eye') . 'Voir le rapport</a><a data-natif href="' . e(url('rapport_pdf', ['id' => $id])) . '">' . ic('download') . 'Rapport en PDF</a>';
+    $act = '<details class="creer"><summary class="btn">' . ic('ellipsis') . 'Plus</summary><div>' . $plus . '</div></details>' . $act . lien_modale(url('document_form', ['projet' => $id]), ic('upload') . 'Ajouter un fichier');
     if ($p['gestion']) {
-        if (in_array($p['statut'], ['En cours', 'En pause'], true)) $act .= lien_modale(url('tache_form', ['projet' => $id]), ic('plus') . 'Nouvelle tâche', 'btn principal');
+        if ($ouvert) $act .= lien_modale(url('tache_form', ['projet' => $id]), ic('plus') . 'Nouvelle tâche', 'btn principal');
     }
     echo '<p class="fil-ariane"><a href="' . e(url('projets')) . '">Projets</a>' . ic('chevron-right') . e($p['equipe']) . '</p>';
     entete($p['titre'], $p['description'] ? nl2br(e($p['description'])) : '', $act); ?>
@@ -168,7 +172,7 @@ elseif ($p['statut'] !== 'En cours') echo '<p class="avis">' . ic('lock') . ['En
     elseif ($vue === 'equipe') vue_participants($p, $gens);
     elseif ($vue === 'documents') {
         $docs = lignes("SELECT d.*, t.titre tache, CONCAT(u.prenom,' ',u.nom) auteur FROM document d LEFT JOIN tache t ON t.id_tache=d.id_tache LEFT JOIN utilisateur u ON u.id_utilisateur=d.id_utilisateur WHERE d.id_projet=? OR t.id_projet=? ORDER BY d.date_upload DESC", [$id, $id]);
-        echo '<section class="bloc"><header><h2>Documents du projet et de ses tâches</h2><span>' . count($docs) . '</span></header>'; liste_documents($docs, $p['statut'] === 'Terminé' ? null : $p['gestion']); form_document('id_projet', $id); echo '</section>';
+        echo '<section class="bloc"><header><h2>Documents du projet et de ses tâches</h2><span>' . count($docs) . '</span></header>'; form_document('id_projet', $id); liste_documents($docs, $p['statut'] === 'Terminé' ? null : $p['gestion']); echo '</section>';
     } else {
         echo '<section class="bloc"><header><h2>Historique du projet</h2></header>';
         fil(lignes("SELECT a.*, t.titre tache, CONCAT(u.prenom,' ',u.nom) auteur FROM activite a JOIN tache t ON t.id_tache=a.id_tache LEFT JOIN utilisateur u ON u.id_utilisateur=a.id_utilisateur WHERE t.id_projet=? ORDER BY a.date_heure DESC, a.id_activite DESC LIMIT 60", [$id]), true);
@@ -216,13 +220,35 @@ function vue_participants(array $p, array $gens): void {
 
 // $gestion : la personne peut supprimer tous les documents de la liste ; sinon, seulement les siens. null : projet terminé, documents archivés.
 function liste_documents(array $docs, ?bool $gestion = false): void {
-    if (!$docs) { echo vide('file-text', 'Aucun document', 'Ajoutez un cahier des charges, un rapport ou une image.'); return; }
+    if (!$docs) { echo '<p class="note">Aucun document pour le moment.</p>'; return; }
     echo '<ul class="docs">';
-    foreach ($docs as $d) echo '<li>' . ic(ICONES_DOCUMENT[$d['type']] ?? 'file-text') . '<span class="titre"><b>' . e($d['nom_fichier']) . '</b><small>' . e($d['type']) . ', ' . taille((int) $d['taille_ko']) . ', ' . e($d['auteur'] ?? 'Compte supprimé') . ', ' . date_fr($d['date_upload']) . (!empty($d['tache']) ? ', tâche « ' . e($d['tache']) . ' »' : '') . '</small></span><a class="btn-icone" data-natif href="' . e(url('telecharger', ['id' => $d['id_document']])) . '" aria-label="Télécharger ' . e($d['nom_fichier']) . '">' . ic('download') . '</a>' . ($gestion || ($gestion === false && (int) $d['id_utilisateur'] === mon_id()) ? bouton_action('document_supprimer', ['id_document' => $d['id_document']], ic('trash-2') . '<span class="sr">Supprimer ' . e($d['nom_fichier']) . '</span>', 'btn-icone', 'Supprimer « ' . $d['nom_fichier'] . ' » ? Cette action est définitive.') : '') . '</li>';
+    foreach ($docs as $d) echo '<li>' . ic(ICONES_DOCUMENT[$d['type']] ?? 'file-text') . '<span class="titre"><b>' . nom_document($d) . '</b><small>' . e($d['type']) . ', ' . taille((int) $d['taille_ko']) . ', ' . e($d['auteur'] ?? 'Compte supprimé') . ', ' . date_fr($d['date_upload']) . (!empty($d['tache']) ? ', tâche « ' . e($d['tache']) . ' »' : '') . '</small></span>' . bouton_telecharger($d) . ($gestion || ($gestion === false && (int) $d['id_utilisateur'] === mon_id()) ? bouton_action('document_supprimer', ['id_document' => $d['id_document']], ic('trash-2') . '<span class="sr">Supprimer ' . e($d['nom_fichier']) . '</span>', 'btn-icone', 'Supprimer « ' . $d['nom_fichier'] . ' » ? Cette action est définitive.') : '') . '</li>';
     echo '</ul>';
 }
+function bouton_telecharger(array $d): string { return '<a class="btn petit" data-natif href="' . e(url('telecharger', ['id' => $d['id_document']])) . '" aria-label="Télécharger ' . e($d['nom_fichier']) . '">' . ic('download') . '<span>Télécharger</span></a>'; }
+// Le nom ouvre les PDF et les images dans un nouvel onglet, et télécharge les autres fichiers.
+function nom_document(array $d): string {
+    $voir = isset(APERCUS[extension($d['nom_fichier'])]);
+    return '<a data-natif href="' . e(url('telecharger', ['id' => $d['id_document']] + ($voir ? ['apercu' => 1] : []))) . '"' . ($voir ? ' target="_blank" rel="noopener" title="Ouvrir"' : ' title="Télécharger"') . '>' . e($d['nom_fichier']) . '</a>';
+}
+function zone_fichier(): string { return '<div class="champ zone-fichier" data-champ="fichier"><label>' . ic('upload') . '<span><b>Choisir un fichier</b> ou le déposer ici</span><small>PDF, Word, Excel, PowerPoint, image, CSV, texte ou zip, 10 Mo au plus</small><input type="file" name="fichier" required accept=".' . implode(',.', array_keys(EXTENSIONS)) . '"></label><p class="erreur" role="alert" hidden></p></div>'; }
+
+// Ajout d'un document depuis n'importe quelle page : on choisit le projet ou la tâche, puis le fichier.
+function page_document_form(): void {
+    [$f, $a] = filtre_projets(); $choix = (int) ($_GET['projet'] ?? 0);
+    if ($choix) { $f .= ' AND p.id_projet=?'; $a[] = $choix; projet_visible($choix); }
+    $l = lignes("SELECT p.id_projet, p.titre projet, t.id_tache, t.titre tache FROM projet p LEFT JOIN tache t ON t.id_projet=p.id_projet WHERE $f ORDER BY p.statut='Terminé', p.titre, p.id_projet, t.date_fin_prevue", $a);
+    entete('Ajouter un document', 'Il sera visible par les participants du projet.');
+    if (!$l) { echo '<div class="feuille">' . vide('folder-kanban', 'Aucun projet', 'Un document se range dans un projet. Demandez à un chef de projet de vous ajouter au sien.') . '</div>'; return; }
+    $o = $choix ? '' : '<option value="">Choisir un projet ou une tâche</option>'; $vu = 0;
+    foreach ($l as $x) {
+        if ($vu !== $x['id_projet']) { $o .= ($vu ? '</optgroup>' : '') . '<optgroup label="' . e($x['projet']) . '"><option value="p' . $x['id_projet'] . '">Tout le projet ' . e($x['projet']) . '</option>'; $vu = $x['id_projet']; }
+        if ($x['id_tache']) $o .= '<option value="t' . $x['id_tache'] . '">Tâche : ' . e($x['tache']) . '</option>';
+    } ?>
+<form method="post" enctype="multipart/form-data" class="feuille"><?= champ_jeton('document_ajouter', $choix ? [] : ['retour' => 'documents']) . champ('destination', 'Ranger dans', '<select id="f-destination" name="destination" required>' . $o . '</optgroup></select>') ?>
+<?= zone_fichier() ?><footer><a class="btn" data-fermer href="<?= e($choix ? url('projet', ['id' => $choix, 'vue' => 'documents']) : url('documents')) ?>">Annuler</a><button class="btn principal"><?= ic('upload') ?>Ajouter le document</button></footer></form><?php }
 function form_document(string $champ, int $id): void { ?>
-<form method="post" enctype="multipart/form-data" class="depot-fichier"><?= champ_jeton('document_ajouter', [$champ => $id]) ?><div class="champ" data-champ="fichier"><label><?= ic('upload') ?><span><b>Choisir un fichier</b> ou le déposer ici</span><small>PDF, Word, Excel, PowerPoint, image, CSV, texte ou zip, 10 Mo au plus</small><input type="file" name="fichier" required accept="<?= '.' . implode(',.', array_keys(EXTENSIONS)) ?>"></label><p class="erreur" role="alert" hidden></p></div><noscript><button class="btn">Envoyer</button></noscript></form><?php }
+<form method="post" enctype="multipart/form-data" class="depot-fichier"><?= champ_jeton('document_ajouter', [$champ => $id]) ?><?= zone_fichier() ?><noscript><button class="btn">Envoyer</button></noscript></form><?php }
 
 // Tous les documents que la personne peut lire, classés par projet.
 function page_documents(): void {
@@ -230,15 +256,15 @@ function page_documents(): void {
     $l = lignes("SELECT d.*, p.id_projet du_projet, p.titre projet, t.titre tache, CONCAT(u.prenom,' ',u.nom) auteur FROM document d LEFT JOIN tache t ON t.id_tache=d.id_tache JOIN projet p ON p.id_projet=COALESCE(d.id_projet,t.id_projet)
         LEFT JOIN utilisateur u ON u.id_utilisateur=d.id_utilisateur WHERE $f ORDER BY d.date_upload DESC, d.id_document DESC", $a);
     $ko = array_sum(array_column($l, 'taille_ko'));
-    entete('Documents', $l ? pluriel(count($l), 'document') . ', ' . taille($ko) . ' au total' : 'Les documents de vos projets et de leurs tâches');
-    if (!$l) { echo '<section class="bloc">' . vide('folder-open', 'Aucun document', 'Ouvrez un projet ou une tâche pour y déposer un fichier.') . '</section>'; return; }
+    entete('Documents', $l ? pluriel(count($l), 'document') . ', ' . taille($ko) . ' au total' : 'Les documents de vos projets et de leurs tâches', lien_modale(url('document_form'), ic('upload') . 'Ajouter un document', 'btn principal'));
+    if (!$l) { echo '<section class="bloc">' . vide('folder-open', 'Aucun document', 'Cliquez sur « Ajouter un document » pour déposer le premier.') . '</section>'; return; }
     $types = array_count_values(array_column($l, 'type')); ksort($types); ?>
 <div class="outils"><div class="onglets puces" role="group" aria-label="Filtrer par type"><button type="button" data-tri="" aria-pressed="true">Tous <small><?= count($l) ?></small></button><?php foreach ($types as $x => $n) echo '<button type="button" data-tri="' . e($x) . '" aria-pressed="false">' . e($x) . ' <small>' . $n . '</small></button>'; ?></div>
 <label class="cherche"><?= ic('search') ?><input type="search" placeholder="Filtrer par nom, projet, auteur" aria-label="Filtrer les documents" data-filtre="#liste-docs"></label></div>
-<section class="bloc sans-marge"><div class="defile"><table id="liste-docs"><thead><tr><th>Document</th><th>Projet et tâche</th><th>Déposé par</th><th>Date</th><th class="num">Taille</th><th><span class="sr">Télécharger</span></th></tr></thead><tbody data-lignes>
-<?php foreach ($l as $d): ?><tr data-tri="<?= e($d['type']) ?>"><td><span class="personne"><span class="puce"><?= ic(ICONES_DOCUMENT[$d['type']] ?? 'file-text') ?></span><span><b><?= e($d['nom_fichier']) ?></b><small><?= e($d['type']) ?></small></span></span></td>
+<section class="bloc sans-marge"><div class="defile"><table id="liste-docs"><thead><tr><th>Document</th><th>Projet et tâche</th><th>Déposé par</th><th>Date</th><th><span class="sr">Télécharger</span></th></tr></thead><tbody data-lignes>
+<?php foreach ($l as $d): ?><tr data-tri="<?= e($d['type']) ?>"><td><span class="personne"><span class="puce"><?= ic(ICONES_DOCUMENT[$d['type']] ?? 'file-text') ?></span><span class="titre-doc"><b><?= nom_document($d) ?></b><small><?= e($d['type']) ?>, <?= taille((int) $d['taille_ko']) ?></small></span></span></td>
 <td><a href="<?= e(url('projet', ['id' => $d['du_projet'], 'vue' => 'documents'])) ?>"><?= e($d['projet']) ?></a><?= $d['tache'] ? '<small><a href="' . e(url('tache', ['id' => $d['id_tache']])) . '">' . e($d['tache']) . '</a></small>' : '' ?></td>
-<td><?= e($d['auteur'] ?? 'Compte supprimé') ?></td><td><?= date_fr($d['date_upload']) ?></td><td class="num"><?= taille((int) $d['taille_ko']) ?></td><td><a class="btn-icone" data-natif href="<?= e(url('telecharger', ['id' => $d['id_document']])) ?>" aria-label="Télécharger <?= e($d['nom_fichier']) ?>"><?= ic('download') ?></a></td></tr><?php endforeach ?></tbody></table></div></section><p class="rien" hidden>Aucun document ne correspond.</p><?php }
+<td><?= e($d['auteur'] ?? 'Compte supprimé') ?></td><td class="entier"><?= date_fr($d['date_upload']) ?></td><td class="num"><?= bouton_telecharger($d) ?></td></tr><?php endforeach ?></tbody></table></div></section><p class="rien" hidden>Aucun document ne correspond.</p><?php }
 const ICONES_DOCUMENT = ['Excel' => 'file-spreadsheet', 'CSV' => 'file-spreadsheet', 'Image' => 'file-image', 'Archive' => 'file-archive'];
 function taille(int $ko): string { return $ko >= 1024 ? str_replace('.', ',', (string) round($ko / 1024, 1)) . ' Mo' : nombre($ko) . ' Ko'; }
 
@@ -297,12 +323,12 @@ function page_tache(): void {
     echo '<p class="fil-ariane"><a href="' . e(url('projets')) . '">Projets</a>' . ic('chevron-right') . '<a href="' . e(url('projet', ['id' => $p['id_projet']])) . '">' . e($p['titre']) . '</a></p>';
     entete($t['titre'], '', $a); ?>
 <div class="grille g-2-1 colonnes2"><div><section class="bloc"><header><h2>Description</h2></header><p class="texte"><?= $t['description'] ? nl2br(e($t['description'])) : '<span class="note">Aucune description.</span>' ?></p></section>
+<section class="bloc"><header><h2>Documents</h2><span><?= count($docs) ?></span></header><?php form_document('id_tache', $id); if ($docs) liste_documents($docs, $p['statut'] === 'Terminé' ? null : $p['gestion']) ?></section>
 <section class="bloc"><header><h2>Discussion et historique</h2><span><?= count($act) ?></span></header>
 <form method="post" class="commenter"><?= avatar(moi()['prenom'] . ' ' . moi()['nom'], mon_id()) . champ_jeton('commenter', ['id_tache' => $id]) ?><div class="champ" data-champ="contenu"><textarea name="contenu" rows="1" maxlength="2000" required placeholder="Écrire un commentaire" aria-label="Commentaire"></textarea><p class="erreur" role="alert" hidden></p></div><button class="btn principal"><?= ic('send') ?>Publier</button></form><?php fil($act) ?></section></div>
 <aside><section class="bloc"><?php if ($t['avancer']) form_avancer($t, $t['statut']); else echo '<div class="fige">' . statut($t['statut']) . barre($t['avancement']) . '<p class="note">' . ($p['statut'] !== 'En cours' ? 'Le projet est « ' . e($p['statut']) . ' » : la tâche est figée.' : 'Seules les personnes assignées et les chefs du projet font avancer cette tâche.') . '</p></div>'; ?></section>
 <section class="bloc"><dl class="props"><div><dt>Échéance</dt><dd><?= date_fr($t['date_fin_prevue']) ?><?= en_retard($t) ? '<br>' . echeance($t) : '' ?></dd></div><div><dt>Début prévu</dt><dd><?= date_fr($t['date_debut_prevue']) ?></dd></div><div><dt>Priorité</dt><dd><?= priorite($t['priorite']) ?></dd></div>
-<div><dt>Assignée à</dt><dd><?php foreach ($gens as $g) echo '<span class="personne">' . avatar($g['nom'], (int) $g['id_utilisateur']) . e($g['nom']) . '</span>'; if (!$gens) echo 'Personne (backlog)'; ?></dd></div></dl></section>
-<section class="bloc"><header><h2>Documents</h2><span><?= count($docs) ?></span></header><?php if ($docs) liste_documents($docs, $p['statut'] === 'Terminé' ? null : $p['gestion']); form_document('id_tache', $id) ?></section></aside></div><?php }
+<div><dt>Assignée à</dt><dd><?php foreach ($gens as $g) echo '<span class="personne">' . avatar($g['nom'], (int) $g['id_utilisateur']) . e($g['nom']) . '</span>'; if (!$gens) echo 'Personne (backlog)'; ?></dd></div></dl></section></aside></div><?php }
 
 // ---------------------------------------------------------------- Planning
 function page_planning(): void {
@@ -339,7 +365,7 @@ function gantt(array $l, string $debut, string $fin): void {
     $pos = function (string $x, int $plus = 0) use ($a, $d) { return round(100 * (strtotime($x . ' 12:00') + $plus * 86400 - $a) / $d, 2); };
     $m = strtotime(date('Y-m-01', $a) . ' +1 month 12:00'); $ticks = []; $pas = $d > 86400 * 330 ? 2 : 1;
     if ($d < 86400 * 75) for ($x = $a; $x < $b; $x += 7 * 86400) $ticks[] = [round(100 * ($x - $a) / $d, 2), date_courte(date('Y-m-d', $x))];
-    else for ($k = 0; $m < $b; $m = strtotime('+1 month', $m), $k++) if ($k % $pas === 0) $ticks[] = [round(100 * ($m - $a) / $d, 2), MOIS[date('n', $m) - 1] . (date('n', $m) == 1 ? ' ' . date('Y', $m) : '')];
+    else for ($k = 0; $m < $b; $m = strtotime('+1 month', $m), $k++) if ($k % $pas === 0) $ticks[] = [round(100 * ($m - $a) / $d, 2), date('n', $m) == 1 ? date('Y', $m) : MOIS[date('n', $m) - 1]];
     $auj = $pos(date('Y-m-d')); ?>
 <ul class="legende"><li><i class="b-fini"></i>Terminé</li><li><i class="b-cours"></i>En cours</li><li><i class="b-bloque"></i>Bloqué</li><li><i class="b-attente"></i>À faire</li></ul>
 <div class="defile"><div class="gantt"><div class="g-tete"><span></span><div><?php foreach ($ticks as [$x, $n]) if ($x < 95) echo "<em style=\"left:$x%\">" . e($n) . '</em>'; ?></div></div>
@@ -357,7 +383,7 @@ function page_equipes(): void {
     entete('Équipes', pluriel(count($l), 'équipe'), lien_modale(url('equipe_form'), ic('plus') . 'Nouvelle équipe', 'btn principal')); ?>
 <div class="grille g-equipes"><?php foreach ($l as $x): ?><section class="bloc equipe"><h2><a href="<?= e(url('equipe', ['id' => $x['id_equipe']])) ?>"><?= e($x['nom']) ?></a></h2><p><?= e($x['description'] ?: 'Aucune description.') ?></p><div><?= avatars($x['membres'], 6) ?><small><?= pluriel((int) $x['nb'], 'membre') ?></small></div>
 <dl><div><dt>Projets ouverts</dt><dd><?= $x['ouverts'] ?> sur <?= $x['projets'] ?></dd></div><div><dt>Budget total</dt><dd><?= montant_court($x['budget']) ?> FCFA</dd></div></dl>
-<footer><a class="btn" href="<?= e(url('equipe', ['id' => $x['id_equipe']])) ?>"><?= ic('users') ?>Voir l'équipe</a><?= $x['dedans'] ? bouton_action('equipe_quitter', ['id_equipe' => $x['id_equipe']], ic('door-open') . 'Quitter', 'btn', 'Quitter l\'équipe ' . $x['nom'] . ' ?') : bouton_action('equipe_rejoindre', ['id_equipe' => $x['id_equipe']], ic('user-plus') . 'Rejoindre', 'btn') ?></footer></section><?php endforeach ?></div><?php }
+<footer><a class="btn" href="<?= e(url('equipe', ['id' => $x['id_equipe']])) ?>">Ouvrir<?= ic('chevron-right') ?></a><?= $x['dedans'] ? bouton_action('equipe_quitter', ['id_equipe' => $x['id_equipe']], ic('door-open') . 'Quitter', 'btn', 'Quitter l\'équipe ' . $x['nom'] . ' ?') : bouton_action('equipe_rejoindre', ['id_equipe' => $x['id_equipe']], ic('user-plus') . 'Rejoindre', 'btn') ?></footer></section><?php endforeach ?></div><?php }
 function page_equipe_form(): void {
     $id = (int) ($_GET['id'] ?? 0); $q = $id ? equipe_geree($id) : ['nom' => '', 'description' => ''];
     entete($id ? 'Modifier l\'équipe' : 'Nouvelle équipe', $id ? '' : 'Vous en serez le premier membre.'); ?>
@@ -389,8 +415,8 @@ function page_utilisateurs(): void {
     $l = lignes("SELECT u.*, (SELECT COUNT(*) FROM participer p WHERE p.id_utilisateur=u.id_utilisateur) projets, (SELECT COUNT(*) FROM assigner a JOIN tache t ON t.id_tache=a.id_tache WHERE a.id_utilisateur=u.id_utilisateur AND t.statut<>'Terminé') ouvertes FROM utilisateur u ORDER BY u.actif DESC, u.nom, u.prenom");
     entete('Utilisateurs', pluriel(count(array_filter($l, function ($u) { return $u['actif']; })), 'compte actif', 'comptes actifs'), lien_modale(url('utilisateur_form'), ic('user-plus') . 'Nouveau compte', 'btn principal')); ?>
 <div class="outils"><label class="cherche"><?= ic('search') ?><input type="search" placeholder="Filtrer la liste" aria-label="Filtrer la liste" data-filtre="#liste-comptes"></label></div>
-<section class="bloc sans-marge"><div class="defile"><table id="liste-comptes"><thead><tr><th>Nom</th><th>Rôle</th><th>Téléphone</th><th class="num">Projets</th><th class="num">Tâches ouvertes</th><th>Inscription</th><th><span class="sr">Actions</span></th></tr></thead><tbody data-lignes>
-<?php foreach ($l as $u): $n = $u['prenom'] . ' ' . $u['nom']; ?><tr class="<?= $u['actif'] ? '' : 'inactif' ?>"><td><span class="personne"><?= avatar($n, (int) $u['id_utilisateur']) ?><span><b><?= e($n) ?></b><small><?= e($u['email']) ?></small></span></span></td><td><?= e($u['role']) ?><?= $u['actif'] ? '' : '<small>Compte désactivé</small>' ?></td><td><?= e($u['telephone'] ?? 'Non renseigné') ?></td><td class="num"><?= $u['projets'] ?></td><td class="num"><?= $u['ouvertes'] ?></td><td><?= date_fr($u['date_inscription']) ?></td>
+<section class="bloc sans-marge"><div class="defile"><table id="liste-comptes"><thead><tr><th>Nom</th><th>Rôle</th><th>Téléphone</th><th class="num">Projets</th><th class="num">Tâches</th><th>Inscription</th><th><span class="sr">Actions</span></th></tr></thead><tbody data-lignes>
+<?php foreach ($l as $u): $n = $u['prenom'] . ' ' . $u['nom']; ?><tr class="<?= $u['actif'] ? '' : 'inactif' ?>"><td><span class="personne"><?= avatar($n, (int) $u['id_utilisateur']) ?><span><b><?= e($n) ?></b><small><?= e($u['email']) ?></small></span></span></td><td class="entier"><?= e($u['role']) ?><?= $u['actif'] ? '' : '<small>Compte désactivé</small>' ?></td><td class="entier"><?= e($u['telephone'] ?? 'Non renseigné') ?></td><td class="num"><?= $u['projets'] ?></td><td class="num"><?= $u['ouvertes'] ?></td><td class="entier"><?= date_fr($u['date_inscription']) ?></td>
 <td><?= lien_modale(url('utilisateur_form', ['id' => $u['id_utilisateur']]), ic('pencil') . '<span class="sr">Modifier ' . e($n) . '</span>', 'btn-icone') ?></td></tr><?php endforeach ?></tbody></table></div></section><?php }
 function page_utilisateur_form(): void {
     if (!est_admin()) throw new ErreurMetier('Page réservée aux administrateurs.');
@@ -407,11 +433,11 @@ function page_utilisateur_form(): void {
 
 function page_profil(): void {
     $u = moi(); entete('Mon profil', e($u['prenom'] . ' ' . $u['nom'] . ', ' . $u['role'])); ?>
-<section class="bloc etroit"><form method="post" class="feuille"><?= champ_jeton('profil_enregistrer') ?>
+<section class="bloc"><form method="post" class="feuille"><?= champ_jeton('profil_enregistrer') ?><div class="cote deux-parts"><div class="feuille"><h2>Coordonnées</h2>
 <?= champ('email', 'Adresse email', '<input id="f-email" type="email" value="' . e($u['email']) . '" disabled>', 'Un administrateur gère les adresses email.') . champ('telephone', 'Téléphone', '<input id="f-telephone" type="tel" name="telephone" maxlength="20" value="' . e($u['telephone']) . '" placeholder="+221 77 000 00 00">') ?>
-<h2>Changer le mot de passe</h2><?= champ('actuel', 'Mot de passe actuel', '<input id="f-actuel" type="password" name="actuel" autocomplete="current-password">') . champ('nouveau', 'Nouveau mot de passe', '<input id="f-nouveau" type="password" name="nouveau" maxlength="72" autocomplete="new-password">', 'Laissez vide pour garder le mot de passe actuel.') ?>
+</div><div class="feuille"><h2>Changer le mot de passe</h2><?= champ('actuel', 'Mot de passe actuel', '<input id="f-actuel" type="password" name="actuel" autocomplete="current-password">') . champ('nouveau', 'Nouveau mot de passe', '<input id="f-nouveau" type="password" name="nouveau" maxlength="72" autocomplete="new-password">', 'Laissez vide pour garder le mot de passe actuel.') ?></div></div>
 <footer><button class="btn principal">Enregistrer</button></footer></form></section>
-<?php if (est_admin() && config()['demo']) echo '<section class="bloc etroit zone-danger"><div><h2>Données d\'essai</h2><p>Remet la base dans son état de départ. Tout ce qui a été saisi depuis est effacé.</p></div>' . bouton_action('donnees_essai', [], ic('rotate-ccw') . 'Réinitialiser', 'btn danger', 'Effacer toutes les données saisies et remettre les données d\'essai ? Cette action est définitive.') . '</section>'; }
+<?php if (est_admin() && config()['demo']) echo '<section class="bloc zone-danger"><div><h2>Données d\'essai</h2><p>Remet la base dans son état de départ. Tout ce qui a été saisi depuis est effacé.</p></div>' . bouton_action('donnees_essai', [], ic('rotate-ccw') . 'Réinitialiser', 'btn danger', 'Effacer toutes les données saisies et remettre les données d\'essai ? Cette action est définitive.') . '</section>'; }
 
 function page_notifications(): void {
     $l = lignes('SELECT * FROM notification WHERE id_utilisateur=? ORDER BY date_heure DESC, id_notification DESC LIMIT 100', [mon_id()]);
@@ -431,9 +457,9 @@ function cible_notification(array $x): string {
     return $id ? url('tache', ['id' => $id, 'lu' => $x['id_notification']]) : '';
 }
 
-// ---------------------------------------------------------------- Rapport à imprimer ou à enregistrer en PDF
-function page_rapport(): void {
-    $id = (int) ($_GET['id'] ?? 0); $p = projet_visible($id);
+// ---------------------------------------------------------------- Rapport à l'écran et en PDF (voir rapport_pdf.php)
+function donnees_rapport(array &$p): array {
+    $id = (int) $p['id_projet'];
     $ts = lignes("SELECT t.*, (SELECT GROUP_CONCAT(CONCAT(u.prenom,' ',u.nom) ORDER BY u.nom SEPARATOR ', ') FROM assigner x JOIN utilisateur u ON u.id_utilisateur=x.id_utilisateur WHERE x.id_tache=t.id_tache) noms FROM tache t WHERE t.id_projet=? ORDER BY t.date_debut_prevue, t.id_tache", [$id]);
     $gens = lignes("SELECT CONCAT(u.prenom,' ',u.nom) nom, pa.role_dans_projet r FROM participer pa JOIN utilisateur u ON u.id_utilisateur=pa.id_utilisateur WHERE pa.id_projet=? ORDER BY pa.role_dans_projet, u.nom", [$id]);
     $docs = lignes("SELECT d.*, CONCAT(u.prenom,' ',u.nom) auteur FROM document d LEFT JOIN tache t ON t.id_tache=d.id_tache LEFT JOIN utilisateur u ON u.id_utilisateur=d.id_utilisateur WHERE d.id_projet=? OR t.id_projet=? ORDER BY d.date_upload", [$id, $id]);
@@ -442,13 +468,23 @@ function page_rapport(): void {
     $retards = array_filter($ts, 'en_retard'); $bloquees = array_filter($ts, function ($t) { return $t['statut'] === 'Bloqué'; });
     $chefs = implode(', ', array_column(array_filter($gens, function ($g) { return $g['r'] === 'Chef'; }), 'nom'));
     $membres = implode(', ', array_column(array_filter($gens, function ($g) { return $g['r'] !== 'Chef'; }), 'nom'));
+    $resume = $n ? pluriel($par['Terminé'], 'tâche terminée', 'tâches terminées') . " sur $n, {$par['En cours']} en cours, {$par['À faire']} à faire et " . pluriel($par['Bloqué'], 'bloquée') . '. ' . ($retards ? pluriel(count($retards), 'tâche est en retard', 'tâches sont en retard') . '.' : 'Aucune tâche n\'est en retard.') : 'Le projet n\'a pas encore de tâche.';
+    $attention = [];
+    foreach ($retards as $t) $attention[] = [$t['titre'], ', ' . -ecart_jours($t['date_fin_prevue']) . ' j de retard, ' . ($t['noms'] ?: 'personne assignée')];
+    foreach ($bloquees as $t) $attention[] = [$t['titre'], ', bloquée. ' . preg_replace('/^Bloqué : /u', 'Motif : ', (string) valeur("SELECT contenu FROM activite WHERE id_tache=? AND contenu LIKE 'Bloqué : %' ORDER BY id_activite DESC LIMIT 1", [$t['id_tache']]))];
+    return ['taches' => $ts, 'docs' => $docs, 'chefs' => $chefs, 'membres' => $membres, 'resume' => $resume, 'attention' => $attention];
+}
+
+function page_rapport(): void {
+    $id = (int) ($_GET['id'] ?? 0); $p = projet_visible($id);
+    ['taches' => $ts, 'docs' => $docs, 'chefs' => $chefs, 'membres' => $membres, 'resume' => $resume, 'attention' => $attention] = donnees_rapport($p);
     echo '<p class="fil-ariane"><a href="' . e(url('projets')) . '">Projets</a>' . ic('chevron-right') . '<a href="' . e(url('projet', ['id' => $id])) . '">' . e($p['titre']) . '</a></p>';
-    entete('Rapport du projet', '<span class="sans-papier">Dans la fenêtre d\'impression, choisissez « Enregistrer au format PDF ».</span>', '<button type="button" class="btn principal" data-imprimer>' . ic('printer') . 'Imprimer ou enregistrer en PDF</button>'); ?>
+    entete('Rapport du projet', '', '<button type="button" class="btn" data-imprimer>' . ic('printer') . 'Imprimer</button><a class="btn principal" data-natif href="' . e(url('rapport_pdf', ['id' => $id])) . '">' . ic('download') . 'Télécharger le PDF</a>'); ?>
 <article class="bloc rapport"><p class="rapport-date">DIT Projets, rapport du <?= date_fr(date('Y-m-d')) ?></p><h2><?= e($p['titre']) ?></h2><?= $p['description'] ? '<p>' . nl2br(e($p['description'])) . '</p>' : '' ?>
 <dl class="fiche-projet"><div><dt>Statut</dt><dd><?= statut($p['statut']) ?></dd></div><div><dt>Équipe</dt><dd><?= e($p['equipe']) ?></dd></div><div><dt>Période</dt><dd><?= date_fr($p['date_debut']) ?> au <?= date_fr($p['date_fin_prevue']) ?></dd></div><div><dt>Budget</dt><dd><?= montant($p['budget']) ?></dd></div><div><dt>Chefs de projet</dt><dd><?= e($chefs) ?></dd></div><div><dt>Membres</dt><dd><?= e($membres ?: 'Aucun') ?></dd></div></dl>
 <h3>Avancement</h3><?php graphe_avancement([$p]) ?>
-<p class="texte"><?= $n ? pluriel($par['Terminé'], 'tâche terminée', 'tâches terminées') . " sur $n, {$par['En cours']} en cours, {$par['À faire']} à faire et " . pluriel($par['Bloqué'], 'bloquée') . '. ' . ($retards ? pluriel(count($retards), 'tâche est en retard', 'tâches sont en retard') . '.' : 'Aucune tâche n\'est en retard.') : 'Le projet n\'a pas encore de tâche.' ?></p>
-<?php if ($retards || $bloquees): ?><h3>Points d'attention</h3><ul class="points"><?php foreach ($retards as $t) echo '<li><b>' . e($t['titre']) . '</b>, ' . -ecart_jours($t['date_fin_prevue']) . ' j de retard, ' . e($t['noms'] ?: 'personne assignée') . '</li>'; foreach ($bloquees as $t) echo '<li><b>' . e($t['titre']) . '</b>, bloquée. ' . e(preg_replace('/^Bloqué : /u', 'Motif : ', (string) valeur("SELECT contenu FROM activite WHERE id_tache=? AND contenu LIKE 'Bloqué : %' ORDER BY id_activite DESC LIMIT 1", [$t['id_tache']]))) . '</li>'; ?></ul><?php endif ?>
+<p class="texte"><?= e($resume) ?></p>
+<?php if ($attention): ?><h3>Points d'attention</h3><ul class="points"><?php foreach ($attention as [$t, $x]) echo '<li><b>' . e($t) . '</b>' . e($x) . '</li>'; ?></ul><?php endif ?>
 <?php if ($ts): ?><h3>Tâches</h3><div class="defile"><table><thead><tr><th>Tâche</th><th>Assignée à</th><th>Période</th><th>Priorité</th><th>Statut</th><th class="num">Avancement</th></tr></thead><tbody><?php foreach ($ts as $t) echo '<tr><td><b>' . e($t['titre']) . '</b></td><td>' . e($t['noms'] ?? 'Backlog') . '</td><td class="entier">' . date_courte($t['date_debut_prevue']) . ' au ' . date_courte($t['date_fin_prevue']) . '</td><td>' . e($t['priorite']) . '</td><td>' . statut($t['statut']) . '</td><td class="num">' . $t['avancement'] . ' %</td></tr>'; ?></tbody></table></div><?php endif ?>
 <?php if ($docs): ?><h3>Documents</h3><ul class="points"><?php foreach ($docs as $d) echo '<li>' . e($d['nom_fichier']) . ', ' . taille((int) $d['taille_ko']) . ', ' . e($d['auteur'] ?? 'compte supprimé') . ', ' . date_fr($d['date_upload']) . '</li>'; ?></ul><?php endif ?></article><?php }
 

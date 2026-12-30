@@ -159,8 +159,11 @@ function traiter_action(string $action): void {
         aller('tache', ['id' => $id]);
 
     case 'document_ajouter':
-        $idt = entier('id_tache') ?: null;
-        $idp = $idt ? null : entier('id_projet');
+        // Le formulaire général envoie une destination : « p6 » pour le projet 6, « t15 » pour la tâche 15.
+        $dest = (string) ($_POST['destination'] ?? '');
+        if (isset($_POST['destination']) && !preg_match('/^[pt][1-9]\d*$/', $dest)) throw new ErreurSaisie(['destination' => 'Choisissez un projet ou une tâche.']);
+        $idt = ($dest ? ($dest[0] === 't' ? (int) substr($dest, 1) : 0) : entier('id_tache')) ?: null;
+        $idp = $idt ? null : ($dest ? (int) substr($dest, 1) : entier('id_projet'));
         if ($idt) tache_visible($idt); else projet_visible($idp);
         $f = $_FILES['fichier'] ?? null;
         if (!$f || $f['error'] !== UPLOAD_ERR_OK) throw new ErreurSaisie(['fichier' => 'Le fichier n\'a pas été reçu. Choisissez un fichier de 10 Mo au plus.']);
@@ -178,6 +181,7 @@ function traiter_action(string $action): void {
         }
         bdd()->commit();
         message('Document ajouté.');
+        if (($_POST['retour'] ?? '') === 'documents') aller('documents');
         if ($idt) aller('tache', ['id' => $idt]);
         aller('projet', ['id' => $idp, 'vue' => 'documents']);
 
@@ -305,13 +309,32 @@ function document_visible(int $id): array {
     return $d;
 }
 
+// Fichier à envoyer : celui qui a été déposé, ou le fichier d'exemple quand le document vient des données d'essai.
+function fichier_document(array $d): string {
+    if (is_file($f = chemin_document((int) $d['id_document']))) return $f;
+    if (is_file($f = __DIR__ . '/../exemples/' . basename($d['nom_fichier']))) {
+        executer('UPDATE document SET taille_ko=? WHERE id_document=?', [(int) ceil(filesize($f) / 1024), $d['id_document']]); // taille réelle, si la base date d'une version précédente
+        return $f;
+    }
+    throw new ErreurMetier('Le fichier « ' . $d['nom_fichier'] . ' » n\'est plus sur le serveur. Déposez-le à nouveau.');
+}
+
+const APERCUS = ['pdf' => 'application/pdf', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg'];
+function extension(string $nom): string { return strtolower(pathinfo($nom, PATHINFO_EXTENSION)); }
+
+// Un PDF ou une image s'ouvre dans le navigateur avec ?apercu=1. Tout le reste est téléchargé.
 function telecharger(int $id): void {
     $d = document_visible($id);
-    if (!is_file(chemin_document($id))) throw new ErreurMetier('Ce document fait partie des données d\'essai : il n\'a pas de vrai fichier.');
-    header('Content-Type: application/octet-stream');
-    header('X-Content-Type-Options: nosniff');
-    header("Content-Disposition: attachment; filename*=UTF-8''" . rawurlencode($d['nom_fichier']));
-    header('Content-Length: ' . filesize(chemin_document($id)));
-    readfile(chemin_document($id));
+    $type = empty($_GET['apercu']) ? null : (APERCUS[extension($d['nom_fichier'])] ?? null);
+    envoyer_fichier($d['nom_fichier'], (string) file_get_contents(fichier_document($d)), $type);
+}
+
+function envoyer_fichier(string $nom, string $contenu, ?string $type = null): void {
+    while (ob_get_level()) ob_end_clean(); // aucun octet parasite avant le fichier
+    $simple = preg_replace('/[^A-Za-z0-9._ -]/', '_', $nom);
+    header('Content-Type: ' . ($type ?? 'application/octet-stream'));
+    header('Content-Disposition: ' . ($type ? 'inline' : 'attachment') . "; filename=\"$simple\"; filename*=UTF-8''" . rawurlencode($nom));
+    header('Content-Length: ' . strlen($contenu));
+    echo $contenu;
     exit;
 }
