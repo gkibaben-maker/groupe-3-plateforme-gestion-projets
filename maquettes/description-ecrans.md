@@ -1,33 +1,55 @@
-# Maquettes des écrans
+# Écrans de la plateforme
 
 Lien Figma : à compléter par le groupe
 
+Les écrans ci-dessous sont des captures de l'[application](../application/README.md). La première version des maquettes est conservée dans [archives/maquettes-v1.jpg](../archives/maquettes-v1.jpg).
+
 ## Écran 1 - Connexion
-Logo, champ email, champ mot de passe, bouton Se connecter, lien Mot de passe oublié.
+Champs email et mot de passe, bouton Se connecter.
+
+![Connexion](captures/01-connexion.png)
 
 ## Écran 2 - Tableau de bord
-Menu latéral, cartes statistiques : projets en cours, tâches à faire, tâches en retard, avancement global. Liste des projets récents.
+Nombre de projets, tâches ouvertes, bloquées et en retard, mes tâches, retards et activité récente.
+
+![Tableau de bord](captures/02-tableau-de-bord.png)
 
 ## Écran 3 - Liste des projets
-Barre de recherche, filtres par statut, bouton Nouveau projet, cartes projet avec titre, chef, dates, barre de progression.
+Filtre par statut, équipe, priorité, budget, date de fin et avancement de chaque projet.
 
-## Écran 4 - Détail d'un projet
-Titre, description, participants, activités, liste des tâches, documents du projet, commentaires.
+![Liste des projets](captures/03-liste-projets.png)
 
-## Écran 5 - Vue Kanban des tâches
-4 colonnes : À faire, En cours, En revue, Terminée. Cartes tâche déplaçables avec priorité et responsable.
+## Écran 4 - Détail d'un projet et vue Kanban
+Tâches réparties en 4 colonnes (À faire, En cours, Bloqué, Terminé), participants et documents.
 
-## Écran 6 - Détail d'une tâche
-Titre, description, statut, priorité, échéance, progression, personnes assignées, commentaires, documents joints.
+![Détail d'un projet et vue Kanban](captures/04-detail-projet.png)
 
-## Écran 7 - Créer / modifier un projet
-Formulaire : titre, description, dates, budget, chef de projet, participants.
+## Écran 5 - Détail d'une tâche
+Statut, avancement, personnes assignées, documents, commentaires et historique.
 
-## Écran 8 - Gestion des utilisateurs et équipes
-Liste des utilisateurs, rôle, équipe, bouton Ajouter, recherche.
+![Détail d'une tâche](captures/05-detail-tache.png)
 
-## Écran 9 - Documents
-Liste des fichiers avec nom, type, taille, date, projet lié, bouton Téléverser.
+## Écran 6 - Créer ou modifier un projet
+Titre, description, équipe, budget, dates, statut et priorité.
 
-## Écran 10 - Statistiques
-Graphiques : tâches par statut, avancement par projet, charge par utilisateur.
+![Créer ou modifier un projet](captures/06-creer-projet.png)
+
+## Écran 7 - Créer ou modifier une tâche
+Titre, description, dates, priorité et personnes assignées. Sans personne cochée, la tâche va dans le backlog.
+
+![Créer ou modifier une tâche](captures/07-creer-tache.png)
+
+## Écran 8 - Équipes
+Membres et nombre de projets de chaque équipe, créer ou rejoindre une équipe.
+
+![Équipes](captures/08-equipes.png)
+
+## Écran 9 - Utilisateurs (Admin)
+Liste des comptes, changement de rôle, ajout d'un utilisateur.
+
+![Utilisateurs (Admin)](captures/09-utilisateurs.png)
+
+## Écran 10 - Notifications
+Messages lus et non lus, bouton Tout marquer comme lu.
+
+![Notifications](captures/10-notifications.png)
