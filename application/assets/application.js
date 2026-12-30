@@ -54,7 +54,7 @@ addEventListener('popstate', e => { const i = e.state?.i || 0; if (tiroir?.open)
 async function ouvrirTiroir(url) {
     progres.className = 'va';
     let doc; try { doc = await charger(url); } catch (e) { return; } finally { progres.className = ''; }
-    const c = $('#vue', doc), f = c && $('form.feuille', c);
+    const c = $('#vue', doc), f = c && $('.feuille', c);
     if (!f) { annoncer($('.vide b', doc)?.textContent || 'Ce formulaire n\'est pas disponible.', 'erreur'); return; }
     const boite = tiroir.lastElementChild; boite.replaceChildren($('.entete', c), f);
     tiroir.classList.remove('sort'); if (!tiroir.open) tiroir.showModal(); tiroir.scrollTop = 0;
@@ -86,7 +86,7 @@ async function envoyer(f, donnees = new FormData(f)) {
         const r = await fetch(location.pathname, { method: 'POST', body: donnees, headers: { 'X-Requested-With': 'fetch' }, credentials: 'same-origin' });
         const d = await r.json();
         if (!r.ok) { const vu = erreurs(f, d.champs); if (!vu) annoncer(d.message, 'erreur'); return false; }
-        if (document.body.classList.contains('hors')) { location.href = d.aller; return true; }
+        if (d.recharger || document.body.classList.contains('hors')) { location.href = d.aller; return true; }
         await fermerTiroir(); await aller(new URL(d.aller, location.href).href); return true;
     } catch (e) { annoncer('Le serveur ne répond pas. Vérifiez qu\'Apache et MySQL sont démarrés.', 'erreur'); return false; }
     finally { bs.forEach(b => b.disabled = false); progres.className = ''; }
@@ -118,6 +118,8 @@ const filtrer = f => aller(new URL('index.php?' + new URLSearchParams([...new Fo
 
 // ---- Clics ----
 document.addEventListener('click', e => {
+    const creer = $('.creer[open]'); if (creer && !e.target.closest('.creer > summary')) creer.open = false;
+    if (e.target.closest('[data-imprimer]')) { print(); return; }
     const ferme = e.target.closest('[data-fermer]'); if (ferme && tiroir?.open) { e.preventDefault(); fermerTiroir(); return; }
     const demo = e.target.closest('[data-demo]'); if (demo) { const f = $('#form-connexion'); f.elements.email.value = demo.dataset.demo; f.elements.mot_de_passe.value = 'Projet2026'; envoyer(f); return; }
     const voir = e.target.closest('[data-voir]'); if (voir) { const i = voir.previousElementSibling; i.type = i.type === 'password' ? 'text' : 'password'; return; }
@@ -139,7 +141,7 @@ if (rech) {
     const champ = $('input', rech), liste = $('ul', rech); let t, k = 0;
     const ouvrir = () => { if (tiroir.open) return; rech.showModal(); champ.select(); };
     $('#ouvrir-recherche').addEventListener('click', ouvrir);
-    addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); ouvrir(); } });
+    addEventListener('keydown', e => { if (e.key === 'Escape') { const c = $('.creer[open]'); if (c) { c.open = false; $('summary', c).focus(); } } if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); ouvrir(); } });
     rech.addEventListener('click', e => { if (e.target === rech) rech.close(); });
     champ.addEventListener('input', () => { clearTimeout(t); t = setTimeout(async () => {
         const q = champ.value.trim(); if (q.length < 2) { liste.replaceChildren(); return; }
@@ -186,6 +188,16 @@ document.addEventListener('drop', e => {
 });
 
 // ---- Réglages propres à chaque page ----
+// Filtres immédiats : texte et boutons, sur les listes, les cartes et le tableau d'un projet.
+const net = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function trier(r) {
+    const q = net($('[data-filtre]', r)?.value.trim() || ''), t = $('.puces [aria-pressed=true]', r)?.dataset.tri || '';
+    const l = $$('[data-lignes] > *, .fiche', r); let n = 0;
+    l.forEach(x => { x.hidden = !((!q || net(x.textContent).includes(q)) && (!t || (x.dataset.tri || '').split(' ').includes(t))); if (!x.hidden) n++; });
+    $$('.colonne', r).forEach(c => { $('h2 > span:last-child', c).textContent = $$('.fiche:not([hidden])', c).length; });
+    const v = $('.rien', r); if (v) v.hidden = n > 0;
+}
+
 function installer(r) {
     $$('form', r).forEach(f => { if (f.method === 'post') f.noValidate = true; }); // le navigateur se tait : l'application affiche toutes les erreurs sous les champs
     $$('.gantt .g-rang u', r).slice(0, 1).forEach(j => { const d = j.closest('.defile'); d.scrollLeft = j.getBoundingClientRect().left - d.getBoundingClientRect().left - d.clientWidth * .7; });
@@ -195,7 +207,8 @@ function installer(r) {
     $$('[data-apres]', r).forEach(i => { const a = i.form.elements[i.dataset.apres]; const m = () => { if (a.value && (!i.dataset.min || a.value > i.dataset.min)) i.min = a.value; }; i.dataset.min = i.min; a.addEventListener('change', m); });
     $$('[data-envoi]', r).forEach(s => s.addEventListener('change', async () => { const a = [...s.options].findIndex(o => o.defaultSelected); if (!await envoyer(s.form)) s.selectedIndex = a; }));
     $$('form[data-auto] select', r).forEach(s => s.addEventListener('change', () => filtrer(s.form)));
-    $$('[data-filtre]', r).forEach(i => i.addEventListener('input', () => { const n = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), q = n(i.value.trim()); $$('tbody tr', $(i.dataset.filtre)).forEach(l => l.hidden = !n(l.textContent).includes(q)); }));
+    $$('[data-filtre]', r).forEach(i => i.addEventListener('input', () => trier(r)));
+    $$('.puces [data-tri]', r).forEach(b => b.addEventListener('click', () => { $$('.puces [data-tri]', r).forEach(x => x.setAttribute('aria-pressed', x === b)); trier(r); }));
     $$('.depot-fichier', r).forEach(f => { const l = $('label', f), i = $('input[type=file]', f); i.addEventListener('change', () => { if (!i.files.length) return; if (i.files[0].size > 10485760) { erreurs(f, { fichier: 'Le fichier dépasse 10 Mo.' }); i.value = ''; return; } envoyer(f).then(ok => { if (!ok) i.value = ''; }); }); for (const t of ['dragenter', 'dragover']) l.addEventListener(t, () => l.classList.add('survol')); for (const t of ['dragleave', 'drop']) l.addEventListener(t, () => l.classList.remove('survol')); });
 }
 if (vue) installer(vue);

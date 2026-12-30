@@ -148,6 +148,19 @@ function tache_visible(int $id): array {
     return $t;
 }
 
+// Une équipe est gérée par la personne qui l'a créée et par les administrateurs.
+function equipe_visible(int $id): array {
+    $q = ligne("SELECT e.*, CONCAT(u.prenom,' ',u.nom) createur, (SELECT COUNT(*) FROM appartenir m WHERE m.id_equipe=e.id_equipe AND m.id_utilisateur=?) dedans FROM equipe e JOIN utilisateur u ON u.id_utilisateur=e.id_createur WHERE e.id_equipe=?", [mon_id(), $id]);
+    if (!$q) throw new ErreurMetier('Cette équipe n\'existe pas.');
+    $q['gestion'] = est_admin() || (int) $q['id_createur'] === mon_id();
+    return $q;
+}
+function equipe_geree(int $id): array {
+    $q = equipe_visible($id);
+    if (!$q['gestion']) throw new ErreurMetier('Seuls le créateur de l\'équipe et les administrateurs peuvent la gérer.');
+    return $q;
+}
+
 // --- Lecture des formulaires : toutes les erreurs sont rassemblées avant d'être affichées ---
 class Saisie {
     private $err = [];

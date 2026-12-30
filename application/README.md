@@ -6,9 +6,10 @@ Application reliée à la base du projet : projets, tâches en vue Kanban, plann
 1. Copier **tout le dépôt** dans `C:\xampp\htdocs\groupe-3-plateforme-gestion-projets` (l'application lit les scripts du dossier `sql/`).
 2. Démarrer Apache et MySQL dans XAMPP.
 3. Ouvrir http://localhost/groupe-3-plateforme-gestion-projets/application/
-4. Au premier lancement, cliquer sur **Installer la base**. La base `groupe3_gestion_projets` est créée avec les données de test.
 
-Si une version précédente de la base existe déjà, l'application propose de la remplacer. Tout ce qui a été saisi dedans est alors effacé : exporter la base dans phpMyAdmin avant, si besoin.
+La base `groupe3_gestion_projets` se crée toute seule à la première visite, avec les données de test. Si elle vient d'une version précédente, elle est mise à niveau et les données saisies restent.
+
+Pour revenir aux données de test avant une démonstration : se connecter en Admin, ouvrir **Mon profil**, puis **Réinitialiser**. Tout ce qui a été saisi est alors effacé.
 
 On peut aussi importer les scripts à la main dans phpMyAdmin, dans cet ordre : `sql/mpd.sql`, `sql/donnees/test.sql`, `sql/triggers.sql`.
 
@@ -30,7 +31,7 @@ La connexion à MySQL se règle dans `config.php`. Avant une vraie mise en servi
 | `inc/statistiques.php` | Page Statistiques et graphiques |
 | `inc/fonctions.php` | Accès à la base et composants communs |
 | `inc/icones.php` | Icônes Lucide (licence ISC) |
-| `inc/installation.php` | Création de la base |
+| `inc/installation.php` | Création et mise à niveau automatiques de la base |
 | `assets/` | Style, script et police Hanken Grotesk (licence OFL) |
 
 Les règles de gestion sont dans la base (`sql/mpd.sql` et `sql/triggers.sql`). L'application les vérifie avant l'envoi et affiche les refus de la base en clair.

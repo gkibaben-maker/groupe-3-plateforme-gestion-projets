@@ -135,6 +135,7 @@ function traiter_action(string $action): void {
         bdd()->commit();
         message($n === $t['statut'] ? "Avancement : $a %." : "« {$t['titre']} » est maintenant « $n ».");
         if (($_POST['retour'] ?? '') === 'projet') aller('projet', ['id' => $t['id_projet']]);
+        if (($_POST['retour'] ?? '') === 'taches') aller('taches');
         aller('tache', ['id' => $id]);
 
     case 'tache_supprimer':
@@ -180,21 +181,58 @@ function traiter_action(string $action): void {
         if ($idt) aller('tache', ['id' => $idt]);
         aller('projet', ['id' => $idp, 'vue' => 'documents']);
 
+    case 'document_supprimer':
+        $d = document_visible(entier('id_document'));
+        if (!$d['suppression']) throw new ErreurMetier($d['projet']['statut'] === 'Terminé' ? 'Le projet est terminé : ses documents sont archivés.' : 'Seuls l\'auteur du document et les chefs du projet peuvent le supprimer.');
+        bdd()->beginTransaction();
+        executer('DELETE FROM document WHERE id_document=?', [$d['id_document']]);
+        if ($d['id_tache']) executer("INSERT INTO activite (type, contenu, id_tache, id_utilisateur) VALUES ('Autre',?,?,?)", ['Document supprimé : ' . $d['nom_fichier'], $d['id_tache'], $moi]);
+        bdd()->commit();
+        effacer_fichiers([$d['id_document']]);
+        message('Document supprimé.');
+        if ($d['id_tache']) aller('tache', ['id' => $d['id_tache']]);
+        aller('projet', ['id' => $d['id_projet'], 'vue' => 'documents']);
+
+    case 'equipe_modifier':
+        $eq = equipe_geree(entier('id_equipe'));
+        $nom = $s->texte('nom', 3, 100);
+        $desc = $s->texte('description', 0, 1000);
+        if ($nom && valeur('SELECT 1 FROM equipe WHERE nom=? AND id_equipe<>?', [$nom, $eq['id_equipe']])) $s->erreur('nom', 'Une équipe porte déjà ce nom.');
+        $s->verifier();
+        executer('UPDATE equipe SET nom=?, description=? WHERE id_equipe=?', [$nom, $desc, $eq['id_equipe']]);
+        message('Équipe modifiée.');
+        aller('equipe', ['id' => $eq['id_equipe']]);
+
+    case 'equipe_ajouter_membre':
+        $eq = equipe_geree(entier('id_equipe'));
+        $u = ligne('SELECT * FROM utilisateur WHERE id_utilisateur=? AND actif=1', [entier('id_utilisateur')]);
+        if (!$u) $s->erreur('id_utilisateur', 'Choisissez une personne.');
+        $s->verifier();
+        executer('INSERT INTO appartenir (id_equipe, id_utilisateur) VALUES (?,?)', [$eq['id_equipe'], $u['id_utilisateur']]);
+        message($u['prenom'] . ' ' . $u['nom'] . ' fait maintenant partie de l\'équipe.');
+        aller('equipe', ['id' => $eq['id_equipe']]);
+
+    case 'equipe_retirer_membre':
+        $eq = equipe_geree(entier('id_equipe'));
+        executer('DELETE FROM appartenir WHERE id_equipe=? AND id_utilisateur=?', [$eq['id_equipe'], entier('id_utilisateur')]);
+        message('Membre retiré de l\'équipe.');
+        aller('equipe', ['id' => $eq['id_equipe']]);
+
     case 'equipe_creer':
         $nom = $s->texte('nom', 3, 100);
         $desc = $s->texte('description', 0, 1000);
         $s->verifier();
         bdd()->beginTransaction();
         executer('INSERT INTO equipe (nom, description, id_createur) VALUES (?,?,?)', [$nom, $desc, $moi]);
-        executer('INSERT INTO appartenir (id_equipe, id_utilisateur) VALUES (?,?)', [(int) bdd()->lastInsertId(), $moi]);
+        executer('INSERT INTO appartenir (id_equipe, id_utilisateur) VALUES (?,?)', [$id = (int) bdd()->lastInsertId(), $moi]);
         bdd()->commit();
-        message('Équipe créée.');
-        aller('equipes');
+        message('Équipe créée. Ajoutez maintenant ses membres.');
+        aller('equipe', ['id' => $id]);
 
     case 'equipe_rejoindre':
         executer('INSERT INTO appartenir (id_equipe, id_utilisateur) VALUES (?,?)', [entier('id_equipe'), $moi]);
         message('Vous avez rejoint l\'équipe.');
-        aller('equipes');
+        aller('equipe', ['id' => entier('id_equipe')]);
 
     case 'equipe_quitter':
         executer('DELETE FROM appartenir WHERE id_equipe=? AND id_utilisateur=?', [entier('id_equipe'), $moi]);
@@ -215,10 +253,14 @@ function traiter_action(string $action): void {
     case 'utilisateur_modifier':
         if (!est_admin()) throw new ErreurMetier('Action réservée aux administrateurs.');
         $u = entier('id_utilisateur');
-        if ($u === $moi) throw new ErreurMetier('Vous ne pouvez pas changer votre propre rôle ni désactiver votre compte.');
-        $role = $s->choix('role', ROLES);
+        $v = [$s->texte('nom', 2, 80), $s->texte('prenom', 2, 80), $s->email('email'), $s->telephone('telephone')];
+        // Un administrateur ne change pas son propre rôle et ne se désactive pas lui-même.
+        [$role, $actif] = $u === $moi ? ['Admin', 1] : [$s->choix('role', ROLES), empty($_POST['actif']) ? 0 : 1];
+        if ($v[2] && valeur('SELECT 1 FROM utilisateur WHERE email=? AND id_utilisateur<>?', [$v[2], $u])) $s->erreur('email', 'Un compte utilise déjà cette adresse.');
+        $mdp = ($_POST['mot_de_passe'] ?? '') === '' ? null : $s->mot_de_passe('mot_de_passe');
         $s->verifier();
-        executer('UPDATE utilisateur SET role=?, actif=? WHERE id_utilisateur=?', [$role, empty($_POST['actif']) ? 0 : 1, $u]);
+        executer('UPDATE utilisateur SET nom=?, prenom=?, email=?, telephone=?, role=?, actif=? WHERE id_utilisateur=?', array_merge($v, [$role, $actif, $u]));
+        if ($mdp) executer('UPDATE utilisateur SET mot_de_passe=? WHERE id_utilisateur=?', [password_hash($mdp, PASSWORD_DEFAULT), $u]);
         message('Compte mis à jour.');
         aller('utilisateurs');
 
@@ -240,6 +282,14 @@ function traiter_action(string $action): void {
         message('Toutes les notifications sont lues.');
         aller('notifications');
     }
+    if ($action === 'donnees_essai') {
+        if (!est_admin() || !config()['demo']) throw new ErreurMetier('Action réservée aux administrateurs, en mode démonstration.');
+        reinitialiser_base();
+        $_SESSION = [];
+        message('Les données d\'essai sont de nouveau en place. Reconnectez-vous.');
+        if (est_ajax()) repondre_json(['aller' => 'index.php', 'recharger' => true]);
+        header('Location: index.php'); exit;
+    }
     throw new ErreurMetier('Action inconnue.');
 }
 
@@ -247,10 +297,16 @@ function traiter_action(string $action): void {
 function chemin_document(int $id): string { return __DIR__ . '/../uploads/doc_' . $id . '.bin'; }
 function effacer_fichiers(array $ids): void { foreach ($ids as $i) if (is_file(chemin_document((int) $i))) unlink(chemin_document((int) $i)); }
 
-function telecharger(int $id): void {
-    $d = ligne('SELECT d.*, COALESCE(d.id_projet, t.id_projet) AS projet FROM document d LEFT JOIN tache t ON t.id_tache=d.id_tache WHERE d.id_document=?', [$id]);
+function document_visible(int $id): array {
+    $d = ligne('SELECT d.*, COALESCE(d.id_projet, t.id_projet) AS du_projet FROM document d LEFT JOIN tache t ON t.id_tache=d.id_tache WHERE d.id_document=?', [$id]);
     if (!$d) throw new ErreurMetier('Ce document n\'existe pas.');
-    projet_visible((int) $d['projet']);
+    $d['projet'] = projet_visible((int) $d['du_projet']);
+    $d['suppression'] = $d['projet']['statut'] !== 'Terminé' && ($d['projet']['gestion'] || (int) $d['id_utilisateur'] === mon_id());
+    return $d;
+}
+
+function telecharger(int $id): void {
+    $d = document_visible($id);
     if (!is_file(chemin_document($id))) throw new ErreurMetier('Ce document fait partie des données d\'essai : il n\'a pas de vrai fichier.');
     header('Content-Type: application/octet-stream');
     header('X-Content-Type-Options: nosniff');

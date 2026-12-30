@@ -1,46 +1,87 @@
 <?php
-// État de la base : 'ok', 'absente', 'incomplete' ou 'serveur' (MySQL injoignable)
-function etat_base(): string {
+// La base se prépare toute seule : création au premier lancement, mise à niveau si elle vient d'une version précédente.
+// Aucune donnée existante n'est effacée. Seul un administrateur peut revenir aux données d'essai, depuis son profil.
+const SCRIPTS_SQL = ['mpd.sql', 'donnees/test.sql', 'triggers.sql'];
+
+// Renvoie 'ok', 'serveur' (MySQL injoignable), 'etrangere' (une autre base porte ce nom) ou 'echec'.
+function preparer_base(): string {
     try { $pdo = connexion(false); } catch (PDOException $x) { return 'serveur'; }
-    $r = $pdo->prepare('SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name = ?');
-    $r->execute([config()['base']]);
-    if (!$r->fetchColumn()) return 'absente';
-    try { bdd()->query('SELECT mot_de_passe, actif FROM utilisateur LIMIT 1'); bdd()->query('SELECT 1 FROM notification LIMIT 1'); }
-    catch (PDOException $x) { return 'incomplete'; }
-    return 'ok';
+    $etat = etat_base($pdo);
+    if ($etat === 'ok') return $etat;
+    // Deux visites en même temps : une seule prépare la base, l'autre attend puis revérifie.
+    $pdo->query("SELECT GET_LOCK('dit_projets_installation', 60)")->closeCursor();
+    try {
+        $etat = etat_base($pdo);
+        if ($etat === 'absente') creer_base($pdo);
+        elseif ($etat === 'ancienne') mettre_a_niveau();
+        return $etat === 'etrangere' ? $etat : 'ok';
+    } catch (Throwable $x) { error_log((string) $x); return 'echec'; }
+    finally { $pdo->query("SELECT RELEASE_LOCK('dit_projets_installation')")->closeCursor(); }
 }
 
-// Exécute les scripts du dossier sql/ du dépôt, dans l'ordre. Une base existante n'est remplacée que si la personne coche la case prévue.
-const SCRIPTS_SQL = ['mpd.sql', 'donnees/test.sql', 'triggers.sql'];
-function installer_base(bool $remplacer = false): void {
-    $dossier = __DIR__ . '/../../sql/';
-    foreach (SCRIPTS_SQL as $f)
-        if (!is_readable($dossier . $f)) throw new ErreurMetier("Fichier sql/$f introuvable : copie tout le dépôt, pas seulement le dossier application.");
+function etat_base(PDO $pdo): string {
+    $r = $pdo->prepare('SELECT table_name FROM information_schema.tables WHERE table_schema = ?');
+    $r->execute([config()['base']]);
+    $t = array_map('strtolower', $r->fetchAll(PDO::FETCH_COLUMN));
+    if (!$t) return 'absente';
+    if (array_diff(['utilisateur', 'equipe', 'appartenir', 'projet', 'participer', 'tache', 'assigner', 'activite', 'document', 'notification'], $t)) return 'etrangere';
+    $r = $pdo->prepare("SELECT (SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = ? AND table_name = 'utilisateur' AND column_name IN ('mot_de_passe','actif'))
+        + (SELECT COUNT(*) FROM information_schema.triggers WHERE trigger_schema = ? AND trigger_name = 'trg_activite_apres_ajout')");
+    $r->execute([config()['base'], config()['base']]);
+    return (int) $r->fetchColumn() === 3 ? 'ok' : 'ancienne';
+}
+
+function creer_base(PDO $pdo): void {
+    try { foreach (SCRIPTS_SQL as $f) executer_script($pdo, $f); }
+    catch (Throwable $x) { $pdo->exec('DROP DATABASE IF EXISTS ' . nom_base()); throw $x; } // la base était vide : rien n'est perdu
+}
+
+// Base d'une version précédente : on ajoute ce qui manque, les données saisies restent.
+function mettre_a_niveau(): void {
+    $pdo = connexion();
+    foreach ($pdo->query('SHOW TRIGGERS')->fetchAll() as $t) if (strpos($t['Trigger'], 'trg_') === 0) $pdo->exec('DROP TRIGGER `' . $t['Trigger'] . '`');
+    if (!$pdo->query("SHOW COLUMNS FROM utilisateur LIKE 'actif'")->fetch()) $pdo->exec('ALTER TABLE utilisateur ADD actif TINYINT(1) NOT NULL DEFAULT 1');
+    // Contraintes CHECK du script mpd.sql. Une contrainte que d'anciennes données ne respectent pas est laissée de côté : les triggers et l'application gardent la règle.
+    $mpd = preg_replace('/^\s*--.*$/m', '', (string) file_get_contents(__DIR__ . '/../../sql/mpd.sql'));
+    preg_match_all('/CREATE TABLE (\w+) \((.*?)\n\) ENGINE/s', $mpd, $tables, PREG_SET_ORDER);
+    foreach ($tables as [, $table, $corps]) {
+        preg_match_all('/CONSTRAINT (ck_\w+)\s+(CHECK \(.*?\))(?=,?\s*(?:\n\s*CONSTRAINT|\n\s*$|$))/s', $corps, $regles, PREG_SET_ORDER);
+        foreach ($regles as [, $nom, $regle]) try { $pdo->exec("ALTER TABLE $table ADD CONSTRAINT $nom $regle"); } catch (PDOException $x) { error_log("$nom : " . $x->getMessage()); }
+    }
+    executer_script($pdo, 'triggers.sql');
+}
+
+function reinitialiser_base(): void {
     $pdo = connexion(false);
-    if ($remplacer) $pdo->exec('DROP DATABASE `' . str_replace('`', '', config()['base']) . '`'); // seulement après la case cochée par l'utilisateur
-    foreach (SCRIPTS_SQL as $f) {
-        $delim = ';';
-        $req = '';
-        foreach (file($dossier . $f) as $l) {
-            $t = trim($l);
-            if ($t === '' || strpos($t, '--') === 0) continue;
-            if (preg_match('/^DELIMITER\s+(\S+)$/i', $t, $m)) { $delim = $m[1]; continue; }
-            $req .= $l;
-            if (substr($t, -strlen($delim)) === $delim) {
-                $r = $pdo->query(substr(rtrim($req), 0, -strlen($delim)));
-                if ($r) $r->closeCursor();
-                $req = '';
-            }
+    $pdo->exec('DROP DATABASE ' . nom_base());
+    creer_base($pdo);
+    foreach (glob(__DIR__ . '/../uploads/doc_*.bin') as $f) unlink($f);
+}
+
+function nom_base(): string { return '`' . str_replace('`', '', config()['base']) . '`'; }
+
+function executer_script(PDO $pdo, string $f): void {
+    $chemin = __DIR__ . '/../../sql/' . $f;
+    if (!is_readable($chemin)) throw new RuntimeException("Fichier sql/$f introuvable : copiez tout le dépôt, pas seulement le dossier application.");
+    $delim = ';'; $req = '';
+    foreach (file($chemin) as $l) {
+        $t = trim($l);
+        if ($t === '' || strpos($t, '--') === 0) continue;
+        if (preg_match('/^DELIMITER\s+(\S+)$/i', $t, $m)) { $delim = $m[1]; continue; }
+        $req .= $l;
+        if (substr($t, -strlen($delim)) === $delim) {
+            $r = $pdo->query(substr(rtrim($req), 0, -strlen($delim)));
+            if ($r) $r->closeCursor();
+            $req = '';
         }
     }
 }
 
-function page_installation(string $etat): void {
-    $GLOBALS['titre'] = 'Installation';
-    $b = '<b>' . e(config()['base']) . '</b>'; $pma = '<a href="/phpmyadmin/">phpMyAdmin</a>';
-    echo '<main class="installation bloc"><p class="marque">' . logo() . 'DIT Projets</p>';
-    if ($etat === 'serveur') echo '<h1>MySQL ne répond pas</h1><p>Démarrez MySQL dans XAMPP, puis rechargez cette page. Si MySQL tourne déjà, vérifiez les réglages dans <code>config.php</code>.</p>';
-    elseif ($etat === 'incomplete') echo '<h1>Mettre à jour la base</h1><p>La base ' . $b . ' vient d\'une version précédente de l\'application. Cette version a besoin de nouvelles règles.</p><form method="post">' . champ_jeton('installer') . '<label class="interrupteur"><input type="checkbox" name="remplacer" value="1" required><i></i><span><b>Remplacer la base existante</b><small>Tout ce que vous y avez saisi sera effacé et remplacé par les données d\'essai.</small></span></label><button class="btn principal large">Remplacer et installer</button></form><p class="note">Pour garder une copie, exportez-la d\'abord dans ' . $pma . '.</p>';
-    else echo '<h1>Installer la base</h1><p>La base ' . $b . ' n\'existe pas encore. L\'installation crée ses 10 tables, ses règles de gestion et des données d\'essai.</p><form method="post">' . champ_jeton('installer') . '<button class="btn principal large">Installer la base</button></form><p class="note">Elle sera ensuite visible dans ' . $pma . '.</p>';
-    echo '</main>';
+// Affichée seulement quand la base ne peut pas répondre.
+function page_indisponible(string $etat): void {
+    $GLOBALS['titre'] = 'Service indisponible';
+    $m = ['serveur' => ['MySQL ne répond pas', 'Démarrez MySQL dans XAMPP, puis réessayez. Si MySQL tourne déjà, vérifiez les réglages dans <code>config.php</code>.'],
+        'etrangere' => ['Une autre base porte déjà ce nom', 'La base <b>' . e(config()['base']) . '</b> contient d\'autres tables. Elle n\'a pas été modifiée. Renommez-la dans phpMyAdmin, puis réessayez.'],
+        'echec' => ['La base n\'a pas pu être préparée', 'Vérifiez que tout le dépôt est copié, y compris le dossier <code>sql</code>, puis réessayez. Le détail de l\'erreur est dans le journal de PHP.']][$etat];
+    echo '<main class="installation bloc"><p class="marque">' . logo() . 'DIT Projets</p><h1>' . $m[0] . '</h1><p>' . $m[1] . '</p><a class="btn principal large" href="index.php">Réessayer</a></main>';
 }
