@@ -1,12 +1,14 @@
 # Application web (PHP / MySQL)
 
-Application de démonstration reliée à la base du projet : projets, tâches, équipes, utilisateurs, commentaires, documents et notifications.
+Application reliée à la base du projet : projets, tâches en vue Kanban, planning, statistiques, équipes, utilisateurs, commentaires, documents et notifications. Elle fonctionne sans connexion Internet, sur ordinateur et sur téléphone.
 
 ## Lancer l'application avec XAMPP
 1. Copier **tout le dépôt** dans `C:\xampp\htdocs\groupe-3-plateforme-gestion-projets` (l'application lit les scripts du dossier `sql/`).
 2. Démarrer Apache et MySQL dans XAMPP.
 3. Ouvrir http://localhost/groupe-3-plateforme-gestion-projets/application/
 4. Au premier lancement, cliquer sur **Installer la base**. La base `groupe3_gestion_projets` est créée avec les données de test.
+
+Si une version précédente de la base existe déjà, l'application propose de la remplacer. Tout ce qui a été saisi dedans est alors effacé : exporter la base dans phpMyAdmin avant, si besoin.
 
 On peut aussi importer les scripts à la main dans phpMyAdmin, dans cet ordre : `sql/mpd.sql`, `sql/donnees/test.sql`, `sql/triggers.sql`.
 
@@ -18,3 +20,17 @@ On peut aussi importer les scripts à la main dans phpMyAdmin, dans cet ordre : 
 | Membre | william@exemple.com, mariama.ba@example.org |
 
 La connexion à MySQL se règle dans `config.php`. Avant une vraie mise en service, passer `demo` à `false` et changer les mots de passe.
+
+## Organisation du code
+| Fichier | Rôle |
+|---|---|
+| `index.php` | Point d'entrée : session, connexion, choix de la page |
+| `inc/actions.php` | Traitement des formulaires, droits et vérification des saisies |
+| `inc/pages.php` | Affichage des pages |
+| `inc/statistiques.php` | Page Statistiques et graphiques |
+| `inc/fonctions.php` | Accès à la base et composants communs |
+| `inc/icones.php` | Icônes Lucide (licence ISC) |
+| `inc/installation.php` | Création de la base |
+| `assets/` | Style, script et police Hanken Grotesk (licence OFL) |
+
+Les règles de gestion sont dans la base (`sql/mpd.sql` et `sql/triggers.sql`). L'application les vérifie avant l'envoi et affiche les refus de la base en clair.

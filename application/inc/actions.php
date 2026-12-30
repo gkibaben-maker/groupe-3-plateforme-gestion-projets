@@ -1,30 +1,53 @@
 <?php
-// Chaque formulaire envoie une « action ». Les droits sont vérifiés ici, côté serveur.
+// Chaque formulaire envoie une « action ». Les droits et les saisies sont vérifiés ici ;
+// les triggers et les contraintes CHECK de la base appliquent les mêmes règles une seconde fois.
 function traiter_action(string $action): void {
-    $moi = (int) moi()['id_utilisateur'];
+    $moi = mon_id();
+    $s = new Saisie();
 
     switch ($action) {
     case 'projet_enregistrer':
         $id = entier('id_projet');
-        $v = [texte('titre', 150), texte('description', 5000, false), str_replace([' ', ','], ['', '.'], texte('budget', 20)),
-              date_saisie('date_debut'), date_saisie('date_fin_prevue'), choix('statut', STATUTS_PROJET), choix('priorite', PRIORITES)];
-        if (!is_numeric($v[2]) || $v[2] < 0) throw new ErreurMetier('Le budget doit être un nombre positif.');
-        if ($v[4] < $v[3]) throw new ErreurMetier('La date de fin doit suivre la date de début.');
-        if ($id) {
-            projet_gere($id);
-            executer('UPDATE projet SET titre=?, description=?, budget=?, date_debut=?, date_fin_prevue=?, statut=?, priorite=? WHERE id_projet=?', array_merge($v, [$id]));
+        $ancien = $id ? projet_gere($id) : null;
+        if (!$id && !peut_creer_projet()) throw new ErreurMetier('Seuls les chefs de projet et les administrateurs créent des projets.');
+        $titre = $s->texte('titre', 3, 150);
+        $desc = $s->texte('description', 0, 5000);
+        $budget = $s->montant('budget');
+        [$d1, $d2] = $s->periode('date_debut', 'date_fin_prevue');
+        $prio = $s->choix('priorite', PRIORITES);
+        if ($ancien) {
+            $s->verifier();
+            $h = ligne("SELECT MIN(date_debut_prevue) a, MAX(date_fin_prevue) b FROM tache WHERE id_projet=?", [$id]);
+            if ($h['a'] && $d1 > $h['a']) $s->erreur('date_debut', 'Une tâche commence le ' . date_fr($h['a']) . '. Le projet ne peut pas débuter après.');
+            if ($h['b'] && $d2 < $h['b']) $s->erreur('date_fin_prevue', 'Une tâche se termine le ' . date_fr($h['b']) . '. Le projet ne peut pas finir avant.');
+            $s->verifier();
+            executer('UPDATE projet SET titre=?, description=?, budget=?, date_debut=?, date_fin_prevue=?, priorite=? WHERE id_projet=?', [$titre, $desc, $budget, $d1, $d2, $prio, $id]);
         } else {
-            if (moi()['role'] === 'Membre') throw new ErreurMetier('Seuls les chefs de projet et les administrateurs créent des projets.');
             $eq = entier('id_equipe');
-            if (!est_admin() && !valeur('SELECT 1 FROM appartenir WHERE id_equipe=? AND id_utilisateur=?', [$eq, $moi]))
-                throw new ErreurMetier('Choisis une équipe dont tu fais partie.');
+            if (!valeur('SELECT 1 FROM equipe WHERE id_equipe=?', [$eq]) || (!est_admin() && !valeur('SELECT 1 FROM appartenir WHERE id_equipe=? AND id_utilisateur=?', [$eq, $moi])))
+                $s->erreur('id_equipe', 'Choisissez une équipe dont vous faites partie.');
+            $s->verifier();
             bdd()->beginTransaction();
-            executer('INSERT INTO projet (titre, description, budget, date_debut, date_fin_prevue, statut, priorite, id_equipe) VALUES (?,?,?,?,?,?,?,?)', array_merge($v, [$eq]));
+            executer('INSERT INTO projet (titre, description, budget, date_debut, date_fin_prevue, priorite, id_equipe) VALUES (?,?,?,?,?,?,?)', [$titre, $desc, $budget, $d1, $d2, $prio, $eq]);
             $id = (int) bdd()->lastInsertId();
             executer("INSERT INTO participer (id_projet, id_utilisateur, role_dans_projet) VALUES (?,?,'Chef')", [$id, $moi]);
             bdd()->commit();
         }
-        message('Projet enregistré.');
+        message($ancien ? 'Projet modifié.' : 'Projet créé. Ajoutez maintenant ses participants et ses tâches.');
+        aller('projet', ['id' => $id]);
+
+    case 'projet_statut':
+        $id = entier('id_projet');
+        $p = projet_gere($id);
+        $n = $s->choix('statut', SUITE_PROJET[$p['statut']]);
+        $s->verifier();
+        if ($n === 'Terminé') {
+            $c = ligne("SELECT COUNT(*) n, COALESCE(SUM(statut<>'Terminé'),0) o FROM tache WHERE id_projet=?", [$id]);
+            if (!$c['n']) throw new ErreurMetier('Un projet sans tâche ne peut pas être terminé.');
+            if ($c['o']) throw new ErreurMetier('Il reste ' . pluriel((int) $c['o'], 'tâche ouverte', 'tâches ouvertes') . '. Terminez-les avant de clôturer le projet.');
+        }
+        executer('UPDATE projet SET statut=? WHERE id_projet=?', [$n, $id]);
+        message("Le projet est maintenant « $n ».");
         aller('projet', ['id' => $id]);
 
     case 'projet_supprimer':
@@ -38,64 +61,87 @@ function traiter_action(string $action): void {
 
     case 'participant_ajouter':
         $id = entier('id_projet');
-        $p = projet_gere($id);
-        $u = entier('id_utilisateur');
-        if (!valeur('SELECT 1 FROM appartenir WHERE id_equipe=? AND id_utilisateur=?', [$p['id_equipe'], $u]))
-            throw new ErreurMetier('Cette personne n\'est pas dans l\'équipe du projet.');
-        executer('INSERT INTO participer (id_projet, id_utilisateur, role_dans_projet) VALUES (?,?,?)', [$id, $u, choix('role_dans_projet', ['Chef', 'Membre'])]);
-        message('Participant ajouté.');
-        aller('projet', ['id' => $id]);
+        projet_gere($id);
+        $u = ligne('SELECT * FROM utilisateur WHERE id_utilisateur=? AND actif=1', [entier('id_utilisateur')]);
+        $role = $s->choix('role_dans_projet', ['Chef', 'Membre']);
+        if (!$u) $s->erreur('id_utilisateur', 'Choisissez une personne.');
+        elseif ($role === 'Chef' && $u['role'] === 'Membre') $s->erreur('role_dans_projet', $u['prenom'] . ' a le rôle Membre sur la plateforme et ne peut pas être chef.');
+        $s->verifier();
+        executer('INSERT INTO participer (id_projet, id_utilisateur, role_dans_projet) VALUES (?,?,?)', [$id, $u['id_utilisateur'], $role]);
+        message($u['prenom'] . ' ' . $u['nom'] . ' participe au projet.');
+        aller('projet', ['id' => $id, 'vue' => 'equipe']);
+
+    case 'participant_role':
+        $id = entier('id_projet');
+        projet_gere($id);
+        $role = $s->choix('role_dans_projet', ['Chef', 'Membre']);
+        $s->verifier();
+        executer('UPDATE participer SET role_dans_projet=? WHERE id_projet=? AND id_utilisateur=?', [$role, $id, entier('id_utilisateur')]);
+        message('Rôle dans le projet modifié.');
+        aller('projet', ['id' => $id, 'vue' => 'equipe']);
 
     case 'participant_retirer':
         $id = entier('id_projet');
         projet_gere($id);
-        $u = entier('id_utilisateur');
-        $role = valeur('SELECT role_dans_projet FROM participer WHERE id_projet=? AND id_utilisateur=?', [$id, $u]);
-        if ($role === 'Chef' && valeur("SELECT COUNT(*) FROM participer WHERE id_projet=? AND role_dans_projet='Chef'", [$id]) < 2)
-            throw new ErreurMetier('Un projet doit garder au moins un chef.');
-        bdd()->beginTransaction();
-        executer('DELETE ta FROM assigner ta JOIN tache t ON t.id_tache=ta.id_tache WHERE t.id_projet=? AND ta.id_utilisateur=?', [$id, $u]);
-        executer('DELETE FROM participer WHERE id_projet=? AND id_utilisateur=?', [$id, $u]);
-        bdd()->commit();
-        message('Participant retiré du projet et de ses tâches.');
-        aller('projet', ['id' => $id]);
+        executer('DELETE FROM participer WHERE id_projet=? AND id_utilisateur=?', [$id, entier('id_utilisateur')]);
+        message('Participant retiré du projet.');
+        aller('projet', ['id' => $id, 'vue' => 'equipe']);
 
     case 'tache_enregistrer':
         $id = entier('id_tache');
         $idp = $id ? (int) tache_visible($id)['id_projet'] : entier('id_projet');
-        projet_gere($idp);
-        $v = [texte('titre', 150), texte('description', 5000, false), date_saisie('date_debut_prevue'), date_saisie('date_fin_prevue'), choix('priorite', PRIORITES)];
-        if ($v[3] < $v[2]) throw new ErreurMetier('La date de fin doit suivre la date de début.');
-        $voulus = array_map('intval', (array) ($_POST['assignes'] ?? []));
+        $p = projet_gere($idp);
+        $titre = $s->texte('titre', 3, 150);
+        $desc = $s->texte('description', 0, 5000);
+        [$d1, $d2] = $s->periode('date_debut_prevue', 'date_fin_prevue');
+        $prio = $s->choix('priorite', PRIORITES);
+        if ($d1 && $d1 < $p['date_debut']) $s->erreur('date_debut_prevue', 'Le projet commence le ' . date_fr($p['date_debut']) . '.');
+        if ($d2 && $d2 > $p['date_fin_prevue']) $s->erreur('date_fin_prevue', 'Le projet se termine le ' . date_fr($p['date_fin_prevue']) . '.');
+        $voulus = array_unique(array_map('intval', (array) ($_POST['assignes'] ?? [])));
+        $s->verifier();
         bdd()->beginTransaction();
-        if ($id) executer('UPDATE tache SET titre=?, description=?, date_debut_prevue=?, date_fin_prevue=?, priorite=? WHERE id_tache=?', array_merge($v, [$id]));
+        if ($id) executer('UPDATE tache SET titre=?, description=?, date_debut_prevue=?, date_fin_prevue=?, priorite=? WHERE id_tache=?', [$titre, $desc, $d1, $d2, $prio, $id]);
         else {
-            executer('INSERT INTO tache (titre, description, date_debut_prevue, date_fin_prevue, priorite, id_projet) VALUES (?,?,?,?,?,?)', array_merge($v, [$idp]));
+            executer('INSERT INTO tache (titre, description, date_debut_prevue, date_fin_prevue, priorite, id_projet) VALUES (?,?,?,?,?,?)', [$titre, $desc, $d1, $d2, $prio, $idp]);
             $id = (int) bdd()->lastInsertId();
         }
         $actuels = array_map('intval', array_column(lignes('SELECT id_utilisateur FROM assigner WHERE id_tache=?', [$id]), 'id_utilisateur'));
-        foreach (array_diff($voulus, $actuels) as $u) executer('INSERT INTO assigner (id_tache, id_utilisateur) VALUES (?,?)', [$id, $u]);
-        foreach (array_diff($actuels, $voulus) as $u) executer('DELETE FROM assigner WHERE id_tache=? AND id_utilisateur=?', [$id, $u]);
-        if ($actuels && (array_diff($voulus, $actuels) || array_diff($actuels, $voulus)))
-            executer("INSERT INTO activite (type, contenu, id_tache, id_utilisateur) VALUES ('Réassignation','Les personnes assignées ont changé.',?,?)", [$id, $moi]);
+        $plus = array_diff($voulus, $actuels); $moins = array_diff($actuels, $voulus);
+        foreach ($plus as $u) executer('INSERT INTO assigner (id_tache, id_utilisateur) VALUES (?,?)', [$id, $u]);
+        foreach ($moins as $u) executer('DELETE FROM assigner WHERE id_tache=? AND id_utilisateur=?', [$id, $u]);
+        if ($actuels && ($plus || $moins)) {
+            $noms = valeur("SELECT GROUP_CONCAT(CONCAT(u.prenom,' ',u.nom) ORDER BY u.nom SEPARATOR ', ') FROM assigner a JOIN utilisateur u ON u.id_utilisateur=a.id_utilisateur WHERE a.id_tache=?", [$id]);
+            executer("INSERT INTO activite (type, contenu, id_tache, id_utilisateur) VALUES ('Réassignation',?,?,?)", ['Assignée à : ' . ($noms ?: 'personne (backlog)'), $id, $moi]);
+        }
         bdd()->commit();
         message('Tâche enregistrée.');
         aller('tache', ['id' => $id]);
 
     case 'tache_avancer':
         $id = entier('id_tache');
-        tache_visible($id);
-        $s = choix('statut', STATUTS_TACHE);
-        $a = max(0, min(100, entier('avancement')));
-        if ($s === 'Terminé') $a = 100;
-        executer('UPDATE tache SET statut=?, avancement=? WHERE id_tache=?', [$s, $a, $id]);
-        message('Avancement mis à jour.');
+        $t = tache_visible($id);
+        if (!$t['projet']['gestion'] && !$t['assignee']) throw new ErreurMetier('Seules les personnes assignées et les chefs du projet font avancer cette tâche.');
+        if ($t['projet']['statut'] !== 'En cours') throw new ErreurMetier('Le projet est « ' . $t['projet']['statut'] . ' ». Ses tâches avancent seulement quand il est En cours.');
+        $n = $s->choix('statut', STATUTS_TACHE);
+        $a = $n === 'Terminé' ? 100 : ($n === 'À faire' ? 0 : entier('avancement'));
+        if ($a < 0 || $a > 100) $s->erreur('avancement', 'L\'avancement va de 0 à 100 %.');
+        elseif ($a === 100 && $n !== 'Terminé') $s->erreur('avancement', 'À 100 %, choisissez le statut Terminé.');
+        $motif = $n === 'Bloqué' && $t['statut'] !== 'Bloqué' ? $s->texte('motif', 5, 500) : null;
+        if ($n !== 'À faire' && !valeur('SELECT 1 FROM assigner WHERE id_tache=? LIMIT 1', [$id])) $s->erreur('statut', 'Assignez la tâche à quelqu\'un avant de la démarrer.');
+        $s->verifier();
+        bdd()->beginTransaction();
+        executer('UPDATE tache SET statut=?, avancement=? WHERE id_tache=?', [$n, $a, $id]);
+        if ($motif) executer('INSERT INTO activite (contenu, id_tache, id_utilisateur) VALUES (?,?,?)', ['Bloqué : ' . $motif, $id, $moi]);
+        bdd()->commit();
+        message($n === $t['statut'] ? "Avancement : $a %." : "« {$t['titre']} » est maintenant « $n ».");
+        if (($_POST['retour'] ?? '') === 'projet') aller('projet', ['id' => $t['id_projet']]);
         aller('tache', ['id' => $id]);
 
     case 'tache_supprimer':
         $id = entier('id_tache');
         $t = tache_visible($id);
         projet_gere((int) $t['id_projet']);
+        if ($t['projet']['statut'] === 'Terminé') throw new ErreurMetier('Le projet est terminé. Rouvrez-le pour supprimer une tâche.');
         $docs = array_column(lignes('SELECT id_document FROM document WHERE id_tache=?', [$id]), 'id_document');
         executer('DELETE FROM tache WHERE id_tache=?', [$id]);
         effacer_fichiers($docs);
@@ -105,7 +151,10 @@ function traiter_action(string $action): void {
     case 'commenter':
         $id = entier('id_tache');
         tache_visible($id);
-        executer('INSERT INTO activite (contenu, id_tache, id_utilisateur) VALUES (?,?,?)', [texte('contenu', 2000), $id, $moi]);
+        $c = $s->texte('contenu', 1, 2000);
+        $s->verifier();
+        executer('INSERT INTO activite (contenu, id_tache, id_utilisateur) VALUES (?,?,?)', [$c, $id, $moi]);
+        message('Commentaire publié.');
         aller('tache', ['id' => $id]);
 
     case 'document_ajouter':
@@ -113,26 +162,30 @@ function traiter_action(string $action): void {
         $idp = $idt ? null : entier('id_projet');
         if ($idt) tache_visible($idt); else projet_visible($idp);
         $f = $_FILES['fichier'] ?? null;
-        if (!$f || $f['error'] !== UPLOAD_ERR_OK) throw new ErreurMetier('Le fichier n\'a pas été reçu. Choisis un fichier de 10 Mo au plus.');
+        if (!$f || $f['error'] !== UPLOAD_ERR_OK) throw new ErreurSaisie(['fichier' => 'Le fichier n\'a pas été reçu. Choisissez un fichier de 10 Mo au plus.']);
         $nom = mb_substr(basename(str_replace('\\', '/', $f['name'])), -200);
         $ext = strtolower(pathinfo($nom, PATHINFO_EXTENSION));
-        if (!isset(EXTENSIONS[$ext])) throw new ErreurMetier('Type de fichier refusé. Types acceptés : ' . implode(', ', array_keys(EXTENSIONS)) . '.');
-        if ($f['size'] > TAILLE_MAX) throw new ErreurMetier('Le fichier dépasse 10 Mo.');
+        if (!isset(EXTENSIONS[$ext])) throw new ErreurSaisie(['fichier' => 'Type de fichier refusé. Types acceptés : ' . implode(', ', array_keys(EXTENSIONS)) . '.']);
+        if ($f['size'] > TAILLE_MAX) throw new ErreurSaisie(['fichier' => 'Le fichier dépasse 10 Mo.']);
+        if (!$f['size']) throw new ErreurSaisie(['fichier' => 'Le fichier est vide.']);
         bdd()->beginTransaction();
         executer('INSERT INTO document (nom_fichier, type, taille_ko, id_utilisateur, id_projet, id_tache) VALUES (?,?,?,?,?,?)',
             [$nom, EXTENSIONS[$ext], max(1, (int) ceil($f['size'] / 1024)), $moi, $idp, $idt]);
         if (!move_uploaded_file($f['tmp_name'], chemin_document((int) bdd()->lastInsertId()))) {
             bdd()->rollBack();
-            throw new ErreurMetier('Le fichier n\'a pas pu être enregistré.');
+            throw new ErreurMetier('Le fichier n\'a pas pu être enregistré sur le serveur.');
         }
         bdd()->commit();
         message('Document ajouté.');
         if ($idt) aller('tache', ['id' => $idt]);
-        aller('projet', ['id' => $idp]);
+        aller('projet', ['id' => $idp, 'vue' => 'documents']);
 
     case 'equipe_creer':
+        $nom = $s->texte('nom', 3, 100);
+        $desc = $s->texte('description', 0, 1000);
+        $s->verifier();
         bdd()->beginTransaction();
-        executer('INSERT INTO equipe (nom, description, id_createur) VALUES (?,?,?)', [texte('nom', 100), texte('description', 1000, false), $moi]);
+        executer('INSERT INTO equipe (nom, description, id_createur) VALUES (?,?,?)', [$nom, $desc, $moi]);
         executer('INSERT INTO appartenir (id_equipe, id_utilisateur) VALUES (?,?)', [(int) bdd()->lastInsertId(), $moi]);
         bdd()->commit();
         message('Équipe créée.');
@@ -140,29 +193,51 @@ function traiter_action(string $action): void {
 
     case 'equipe_rejoindre':
         executer('INSERT INTO appartenir (id_equipe, id_utilisateur) VALUES (?,?)', [entier('id_equipe'), $moi]);
-        message('Tu as rejoint l\'équipe.');
+        message('Vous avez rejoint l\'équipe.');
+        aller('equipes');
+
+    case 'equipe_quitter':
+        executer('DELETE FROM appartenir WHERE id_equipe=? AND id_utilisateur=?', [entier('id_equipe'), $moi]);
+        message('Vous avez quitté l\'équipe.');
         aller('equipes');
 
     case 'utilisateur_creer':
         if (!est_admin()) throw new ErreurMetier('Action réservée aux administrateurs.');
-        $email = texte('email', 150);
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) throw new ErreurMetier('Adresse email invalide.');
-        $mdp = (string) ($_POST['mot_de_passe'] ?? '');
-        if (strlen($mdp) < 8) throw new ErreurMetier('Le mot de passe doit avoir au moins 8 caractères.');
-        executer('INSERT INTO utilisateur (nom, prenom, email, telephone, role, mot_de_passe) VALUES (?,?,?,?,?,?)',
-            [texte('nom', 80), texte('prenom', 80), $email, texte('telephone', 20, false), choix('role', ROLES), password_hash($mdp, PASSWORD_DEFAULT)]);
-        message('Utilisateur créé.');
+        $v = [$s->texte('nom', 2, 80), $s->texte('prenom', 2, 80), $s->email('email'), $s->telephone('telephone'), $s->choix('role', ROLES)];
+        $mdp = $s->mot_de_passe('mot_de_passe');
+        if ($v[2] && valeur('SELECT 1 FROM utilisateur WHERE email=?', [$v[2]])) $s->erreur('email', 'Un compte utilise déjà cette adresse.');
+        $s->verifier();
+        $v[] = password_hash($mdp, PASSWORD_DEFAULT);
+        executer('INSERT INTO utilisateur (nom, prenom, email, telephone, role, mot_de_passe) VALUES (?,?,?,?,?,?)', $v);
+        message('Compte créé pour ' . $v[1] . ' ' . $v[0] . '.');
         aller('utilisateurs');
 
-    case 'utilisateur_role':
+    case 'utilisateur_modifier':
         if (!est_admin()) throw new ErreurMetier('Action réservée aux administrateurs.');
-        if (entier('id_utilisateur') === $moi) throw new ErreurMetier('Tu ne peux pas changer ton propre rôle.');
-        executer('UPDATE utilisateur SET role=? WHERE id_utilisateur=?', [choix('role', ROLES), entier('id_utilisateur')]);
-        message('Rôle modifié.');
+        $u = entier('id_utilisateur');
+        if ($u === $moi) throw new ErreurMetier('Vous ne pouvez pas changer votre propre rôle ni désactiver votre compte.');
+        $role = $s->choix('role', ROLES);
+        $s->verifier();
+        executer('UPDATE utilisateur SET role=?, actif=? WHERE id_utilisateur=?', [$role, empty($_POST['actif']) ? 0 : 1, $u]);
+        message('Compte mis à jour.');
         aller('utilisateurs');
+
+    case 'profil_enregistrer':
+        $tel = $s->telephone('telephone');
+        $change = ($_POST['nouveau'] ?? '') !== '' || ($_POST['actuel'] ?? '') !== '';
+        if ($change) {
+            $mdp = $s->mot_de_passe('nouveau');
+            if (!password_verify((string) ($_POST['actuel'] ?? ''), (string) moi()['mot_de_passe'])) $s->erreur('actuel', 'Le mot de passe actuel est incorrect.');
+        }
+        $s->verifier();
+        executer('UPDATE utilisateur SET telephone=? WHERE id_utilisateur=?', [$tel, $moi]);
+        if ($change) executer('UPDATE utilisateur SET mot_de_passe=? WHERE id_utilisateur=?', [password_hash($mdp, PASSWORD_DEFAULT), $moi]);
+        message($change ? 'Profil et mot de passe enregistrés.' : 'Profil enregistré.');
+        aller('profil');
 
     case 'notifications_lues':
         executer("UPDATE notification SET statut='Lu' WHERE id_utilisateur=?", [$moi]);
+        message('Toutes les notifications sont lues.');
         aller('notifications');
     }
     throw new ErreurMetier('Action inconnue.');
