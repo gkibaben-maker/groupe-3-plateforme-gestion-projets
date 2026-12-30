@@ -27,6 +27,9 @@ Conception et modélisation d'une base de données complète permettant de gére
 | Propositions d'amélioration | [docs/amelioration.md](docs/amelioration.md) |
 | Application | [application/README.md](application/README.md) |
 
+## Vérifier la correspondance avec le sujet
+Chaque demande du sujet est reliée à sa table, à son écran et à son fichier dans [docs/conformite-sujet.md](docs/conformite-sujet.md).
+
 ## Créer la base
 Dans phpMyAdmin, importer dans cet ordre :
 1. `sql/mpd.sql` : la base `groupe3_gestion_projets` et ses 10 tables
@@ -34,6 +37,6 @@ Dans phpMyAdmin, importer dans cet ordre :
 3. `sql/triggers.sql` : les règles de gestion, l'historique et les notifications (19 triggers)
 4. `sql/requetes.sql` : les 30 requêtes
 
-L'application peut aussi créer la base toute seule au premier lancement.
+L'application crée aussi la base toute seule au premier lancement.
 
 Le dossier `archives/` garde la première version du MCD et des maquettes.

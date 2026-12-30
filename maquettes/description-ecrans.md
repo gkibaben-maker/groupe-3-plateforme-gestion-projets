@@ -10,17 +10,17 @@ Champs email et mot de passe, bouton Se connecter. En démonstration, trois comp
 ![Connexion](captures/01-connexion.png)
 
 ## Écran 2 - Accueil (tableau de bord)
-Chiffres clés, tâches à débloquer, mes prochaines tâches, activité récente, avancement de chaque projet comparé au temps écoulé.
+Chiffres clés, tâches à débloquer, mes prochaines tâches, répartition des tâches, activité récente, avancement de chaque projet comparé au temps écoulé.
 
 ![Tableau de bord](captures/02-tableau-de-bord.png)
 
 ## Écran 3 - Liste des projets
-Filtre par statut et par texte. Avancement, budget, échéance et équipe de chaque projet.
+Affichage en cartes ou en liste, filtre par statut et par texte. Avancement, budget, échéance et équipe de chaque projet.
 
 ![Liste des projets](captures/03-liste-projets.png)
 
 ## Écran 4 - Détail d'un projet et vue Kanban
-Tâches réparties en 4 colonnes (À faire, En cours, Bloqué, Terminé). Une carte se glisse d'une colonne à l'autre, si les règles le permettent. Les onglets donnent le planning, les participants, les documents et l'historique.
+Tâches réparties en 4 colonnes (À faire, En cours, Bloqué, Terminé). Une carte se glisse d'une colonne à l'autre, si les règles le permettent. Des boutons filtrent mes tâches, les retards et la priorité haute. Un projet en planification affiche les étapes à suivre avant de démarrer. Les onglets donnent le planning, les participants, les documents et l'historique.
 
 ![Détail d'un projet et vue Kanban](captures/04-detail-projet.png)
 
@@ -45,16 +45,16 @@ Membres et nombre de projets de chaque équipe, créer ou rejoindre une équipe.
 ![Équipes](captures/08-equipes.png)
 
 ## Écran 9 - Utilisateurs (Admin)
-Liste des comptes, changement de rôle, ajout ou désactivation d'un compte.
+Liste des comptes, ajout, modification ou désactivation d'un compte.
 
 ![Utilisateurs (Admin)](captures/09-utilisateurs.png)
 
 ## Écran 10 - Notifications
-Messages lus et non lus, bouton Tout marquer comme lu.
+Messages lus et non lus. Un clic ouvre la tâche ou le document concerné, bouton Tout marquer comme lu.
 
 ![Notifications](captures/10-notifications.png)
 
-## Écran 11 - Planning
+## Écran 11 - Planning, vue Frise
 Diagramme de Gantt des projets et de leurs tâches. Le trait vertical marque la date du jour.
 
 ![Planning](captures/11-planning.png)
@@ -64,11 +64,31 @@ Tâches terminées face au prévu, répartition par statut, avancement et temps 
 
 ![Statistiques](captures/12-statistiques.png)
 
+## Écran 13 - Planning, vue Calendrier
+Tâches et projets placés à leur date de fin, mois par mois.
+
+![Calendrier](captures/13-calendrier.png)
+
+## Écran 14 - Documents
+Tous les documents des projets de la personne, avec filtre par type et par texte.
+
+![Documents](captures/14-documents.png)
+
+## Écran 15 - Détail d'une équipe
+Membres, projets, ajout et retrait d'un membre.
+
+![Détail d'une équipe](captures/15-equipe.png)
+
+## Écran 16 - Rapport d'un projet
+Synthèse à imprimer ou à enregistrer en PDF : avancement, points d'attention, tâches et documents.
+
+![Rapport d'un projet](captures/16-rapport.png)
+
 ## Mode sombre
-![Mode sombre](captures/13-mode-sombre.png)
+![Mode sombre](captures/17-mode-sombre.png)
 
 ## Sur téléphone
-![Écrans sur téléphone](captures/14-telephone.png)
+![Écrans sur téléphone](captures/18-telephone.png)
 
 ## Identité visuelle
 Couleurs du DIT : `#004455` (principale), `#FFFFFF` (secondaire), `#114C61` (complémentaire). Police Hanken Grotesk, icônes Lucide.

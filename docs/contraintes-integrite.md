@@ -86,6 +86,8 @@ Toutes sont appliquées par la base (NOT NULL). Le mot de passe est facultatif :
 | une tâche ne change pas de projet, et ne change plus quand le projet est terminé | Trigger |
 | un blocage est accompagné d'un motif | Application |
 | un membre ne fait avancer que ses propres tâches | Application |
+| un document est supprimé par son auteur, un chef du projet ou un admin, jamais dans un projet terminé | Application |
+| une équipe est gérée par son créateur ou un admin | Application |
 
 ### Équipe et utilisateur
 | Règle | Appliquée par |

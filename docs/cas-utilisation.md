@@ -11,7 +11,7 @@ Scénario : l'utilisateur saisit son email et son mot de passe, le système vér
 
 ## CU2 - Gérer les utilisateurs
 Acteur : Administrateur
-Scénario : créer un compte, attribuer ou changer un rôle, désactiver un compte. Le système refuse si la personne a des tâches ouvertes, dirige un projet non terminé ou est le dernier administrateur actif.
+Scénario : créer un compte, modifier ses informations, attribuer ou changer un rôle, désactiver un compte. Le système refuse si la personne a des tâches ouvertes, dirige un projet non terminé ou est le dernier administrateur actif.
 
 ## CU3 - Créer un projet
 Acteur : Chef de projet
@@ -47,8 +47,16 @@ Scénario : demander la clôture. Le système refuse s'il reste des tâches ouve
 
 ## CU11 - Créer ou rejoindre une équipe
 Acteur : tous
-Scénario : créer une équipe (nom, description) et en devenir membre, ou rejoindre une équipe existante.
+Scénario : créer une équipe (nom, description) et en devenir membre, ou rejoindre une équipe existante. Le créateur de l'équipe et les administrateurs peuvent aussi la modifier, ajouter ou retirer des membres.
 
 ## CU12 - Consulter ses notifications
 Acteur : tous
-Scénario : ouvrir la liste des notifications, voir celles qui ne sont pas lues, les marquer comme lues.
+Scénario : ouvrir la liste des notifications, voir celles qui ne sont pas lues, les marquer comme lues. Ouvrir une notification mène à la tâche ou au document et la marque comme lue.
+
+## CU13 - Produire le rapport d'un projet
+Acteur : tous les participants du projet
+Scénario : ouvrir le projet, choisir « Rapport », vérifier la synthèse, l'imprimer ou l'enregistrer en PDF.
+
+## CU14 - Retrouver un document
+Acteur : tous
+Scénario : ouvrir la page Documents, filtrer par type, nom, projet ou auteur, télécharger le fichier. L'auteur ou un chef du projet peut aussi le supprimer dans le projet ou la tâche, tant que le projet n'est pas terminé.
